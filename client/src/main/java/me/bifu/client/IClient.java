@@ -1,10 +1,12 @@
 package me.bifu.client;
 
+import me.bifu.common.connection.Connection;
+
 import java.util.concurrent.CompletableFuture;
 
-public interface IClient {
+public interface IClient extends Connection {
 
     CompletableFuture<Boolean> connect();
 
-    CompletableFuture<Boolean> disconnect();
+    CompletableFuture<Boolean> disconnect() throws InterruptedException;
 }

@@ -1,56 +1,86 @@
 package me.bifu.server;
 
 import io.netty.bootstrap.ServerBootstrap;
+import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.*;
 import io.netty.channel.epoll.Epoll;
 import io.netty.channel.epoll.EpollEventLoopGroup;
 import io.netty.channel.epoll.EpollServerSocketChannel;
 import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
+import io.netty.handler.codec.http.HttpObjectAggregator;
+import io.netty.handler.codec.http.HttpServerCodec;
+import lombok.Getter;
 import me.bifu.common.logger.LogManager;
 import lombok.Builder;
+import me.bifu.common.netty.handler.CloneableHandler;
+import me.bifu.common.netty.handler.encoder.PacketDecoder;
+import me.bifu.common.netty.handler.encoder.PacketEncoder;
+import me.bifu.common.netty.handler.encoder.PacketLengthHandler;
 import me.bifu.common.packet.Packet;
+import me.bifu.server.netty.handler.ProtocolDetectionHandler;
+import me.bifu.server.netty.handler.tcp.ClientVerificationHandler;
+
+import java.io.IOException;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.Map;
+import java.util.Properties;
+import java.util.stream.Collectors;
 
 public class Server implements IServer {
+
+    @Getter
+    private static final String SERVER_VERSION = getVersion();
 
     private final String ip;
     private final short port;
     private final int bossGroupThreadCount;
     private final int workerGroupThreadCount;
-
     private ChannelFuture future;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
 
+    private final LinkedHashMap<String, CloneableHandler> additionalTcpHandlers;
+    private final LinkedHashMap<String, CloneableHandler> additionalHttpHandlers;
+
     @Builder
-    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount) {
+    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers) {
         this.ip = ip;
         this.port = port;
         this.bossGroupThreadCount = bossGroupThreadCount;
         this.workerGroupThreadCount = workerGroupThreadCount;
+        this.additionalTcpHandlers = additionalTcpHandlers;
+        this.additionalHttpHandlers = additionalHttpHandlers;
     }
 
     @Override
     public void start() {
-        this.bossGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(1) : new NioEventLoopGroup(1);
-        this.workerGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(4) : new NioEventLoopGroup(4);
+        this.bossGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(bossGroupThreadCount) : new NioEventLoopGroup(bossGroupThreadCount);
+        this.workerGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(workerGroupThreadCount) : new NioEventLoopGroup(workerGroupThreadCount);
+
+        final LinkedHashMap<String, ChannelHandler> sortedTcpHandlers = prepareTcpHandlers();
+        final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = prepareHttpHandlers();
 
         try {
             LogManager.getLogger().info("Initializing netty socket channel");
             final ServerBootstrap serverBootstrap = new ServerBootstrap();
-
-            // new DefaultChannelInitializer(new ServerHandler(clientManager, userRepository, userManager))
             serverBootstrap
                     .group(bossGroup, workerGroup)
                     .channel(Epoll.isAvailable() ? EpollServerSocketChannel.class : NioServerSocketChannel.class)
                     .childHandler(new ChannelInitializer<>() {
                         @Override
                         protected void initChannel(Channel channel) throws Exception {
+                            channel.config().setOption(ChannelOption.IP_TOS, 0x18);
+                            channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
+
+                            channel.pipeline().addLast("protocol-verification", new ProtocolDetectionHandler(sortedTcpHandlers, sortedHttpHandlers));
+
                             // TODO: Create default channel initializer,
-                            //      add protocol verification,
-                            //      client verification,
-                            //      packet encoders,
-                            //      packet decoders,
+                            //      add protocol verification, DONE
+                            //      client verification, DONE
+                            //      packet encoders, DONE
+                            //      packet decoders, DONE
                             //      callback handlers,
                             //      event handlers,
                             //      error handlers,
@@ -65,8 +95,30 @@ public class Server implements IServer {
             if (future.isSuccess()) LogManager.getLogger().info("Server started on " + ip + ":" + port);
             else LogManager.getLogger().error(future.cause().getMessage());
         } catch (Exception e) {
-            e.printStackTrace();
+            LogManager.getLogger().error("Encountered exception when initializing netty socket channel: {%s}".formatted(e.getMessage()));
         }
+    }
+
+    private LinkedHashMap<String, ChannelHandler> prepareTcpHandlers() {
+        final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = sortHandlers(additionalTcpHandlers);
+        final LinkedHashMap<String, ChannelHandler> newHttpMap = new LinkedHashMap<>();
+
+        newHttpMap.put("packetLengthHandler", new PacketLengthHandler());
+        newHttpMap.put("packetDecoder", new PacketDecoder());
+        newHttpMap.put("packetEncoder", new PacketEncoder());
+
+        newHttpMap.putAll(sortedHttpHandlers);
+        return newHttpMap;
+    }
+
+    private LinkedHashMap<String, ChannelHandler> prepareHttpHandlers() {
+        final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = sortHandlers(additionalHttpHandlers);
+        final LinkedHashMap<String, ChannelHandler> newHttpMap = new LinkedHashMap<>();
+
+        newHttpMap.put("httpServerCodec", new HttpServerCodec());
+        newHttpMap.put("httpObjectAggregator", new HttpObjectAggregator(65536));
+        newHttpMap.putAll(sortedHttpHandlers);
+        return newHttpMap;
     }
 
     @Override
@@ -79,5 +131,46 @@ public class Server implements IServer {
     @Override
     public void broadcastPacket(Packet packet) {
         // TODO: Client manager and a way to broadcast packet to all clients
+    }
+
+    private static LinkedHashMap<String, ChannelHandler> sortHandlers(Map<String, CloneableHandler> toSort) {
+        return toSort.entrySet()
+                .stream()
+                .sorted(Comparator.comparingInt(e -> e.getValue().getPriority()))
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                        Map.Entry::getValue,
+                        (left, right) -> left,
+                        LinkedHashMap::new));
+    }
+
+    private static String getVersion() {
+        final Properties properties = new Properties();
+        try {
+            properties.load(Server.class.getClassLoader().getResourceAsStream("project.properties"));
+        } catch (IOException e) {
+            LogManager.getLogger().error("Could not find project.properties file!");
+            throw new RuntimeException(e);
+        }
+        return properties.getProperty("version");
+    }
+
+    public static class ServerBuilder {
+        private LinkedHashMap<String, CloneableHandler> additionalTcpHandlers = new LinkedHashMap<>();
+        private LinkedHashMap<String, CloneableHandler> additionalHttpHandlers = new LinkedHashMap<>();
+
+        public ServerBuilder addAdditionalTcpHandler(String name, CloneableHandler handler) {
+            this.additionalTcpHandlers.put(name, handler);
+            return this;
+        }
+
+        public ServerBuilder addAdditionalHttpHandler(String name, CloneableHandler handler) {
+            this.additionalHttpHandlers.put(name, handler);
+            return this;
+        }
+
+        public ServerBuilder addClientVerificationHandler() {
+            this.additionalTcpHandlers.put("client-verification", new ClientVerificationHandler(10));
+            return this;
+        }
     }
 }
