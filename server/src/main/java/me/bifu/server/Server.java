@@ -14,12 +14,16 @@ import lombok.Getter;
 import me.bifu.common.logger.LogManager;
 import lombok.Builder;
 import me.bifu.common.netty.handler.CloneableHandler;
+import me.bifu.common.netty.handler.callback.CallbackHandler;
 import me.bifu.common.netty.handler.encoder.PacketDecoder;
 import me.bifu.common.netty.handler.encoder.PacketEncoder;
 import me.bifu.common.netty.handler.encoder.PacketLengthHandler;
 import me.bifu.common.packet.Packet;
+import me.bifu.server.client.ClientHolder;
 import me.bifu.server.netty.handler.ProtocolDetectionHandler;
+import me.bifu.server.netty.handler.tcp.ClientCreationHandler;
 import me.bifu.server.netty.handler.tcp.ClientVerificationHandler;
+import me.bifu.common.netty.handler.event.EventHandler;
 
 import java.io.IOException;
 import java.util.Comparator;
@@ -44,14 +48,18 @@ public class Server implements IServer {
     private final LinkedHashMap<String, CloneableHandler> additionalTcpHandlers;
     private final LinkedHashMap<String, CloneableHandler> additionalHttpHandlers;
 
+    @Getter
+    private final ClientHolder clientHolder;
+
     @Builder
-    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers) {
+    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder) {
         this.ip = ip;
         this.port = port;
         this.bossGroupThreadCount = bossGroupThreadCount;
         this.workerGroupThreadCount = workerGroupThreadCount;
         this.additionalTcpHandlers = additionalTcpHandlers;
         this.additionalHttpHandlers = additionalHttpHandlers;
+        this.clientHolder = clientHolder;
     }
 
     @Override
@@ -81,8 +89,8 @@ public class Server implements IServer {
                             //      client verification, DONE
                             //      packet encoders, DONE
                             //      packet decoders, DONE
-                            //      callback handlers,
-                            //      event handlers,
+                            //      callback handlers, // DONE
+                            //      event handlers, // DONE
                             //      error handlers,
                             //      possibly prometheus statistics handler
                             //      and more
@@ -158,6 +166,8 @@ public class Server implements IServer {
         private LinkedHashMap<String, CloneableHandler> additionalTcpHandlers = new LinkedHashMap<>();
         private LinkedHashMap<String, CloneableHandler> additionalHttpHandlers = new LinkedHashMap<>();
 
+        private ClientHolder clientHolder = new ClientHolder();
+
         public ServerBuilder addAdditionalTcpHandler(String name, CloneableHandler handler) {
             this.additionalTcpHandlers.put(name, handler);
             return this;
@@ -169,7 +179,22 @@ public class Server implements IServer {
         }
 
         public ServerBuilder addClientVerificationHandler() {
-            this.additionalTcpHandlers.put("client-verification", new ClientVerificationHandler(10));
+            this.additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(10, clientHolder));
+            return this;
+        }
+
+        public ServerBuilder addCallbackHandler() {
+            this.additionalTcpHandlers.put("callbackHandler", new CallbackHandler());
+            return this;
+        }
+
+        public ServerBuilder addClientCreationHandler() {
+            this.additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder));
+            return this;
+        }
+
+        public ServerBuilder addEventHandler() {
+            this.additionalTcpHandlers.put("eventHandler", new EventHandler());
             return this;
         }
     }

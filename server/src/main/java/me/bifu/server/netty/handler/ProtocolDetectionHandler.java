@@ -6,6 +6,7 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import lombok.RequiredArgsConstructor;
 import me.bifu.common.netty.handler.CloneableHandler;
+import me.bifu.server.netty.handler.tcp.DefaultErrorHandler;
 
 import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
@@ -20,13 +21,9 @@ public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter imple
     public void channelRead(ChannelHandlerContext ctx, Object msg) {
         if (msg instanceof ByteBuf buffer) {
             if (isHttpTraffic(buffer)) {
-                System.out.println("HTTP");
                 if (httpHandlers != null)
                     httpHandlers.forEach((handlerName, handler) -> {
                         ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
-                    });
-                    ctx.pipeline().forEach(entry -> {
-                        System.out.println(entry.getKey());
                     });
             } else {
                 tcpHandlers.forEach((handlerName, handler) -> {

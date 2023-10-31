@@ -10,4 +10,14 @@ public interface Connection {
     UUID getUniqueId();
     void sendPacket(final Packet packet);
     void close() throws InterruptedException, ExecutionException;
+
+    void setConnectionState(ConnectionState connectionState);
+
+    ConnectionState getConnectionState();
+
+    enum ConnectionState {
+        PRE_AUTH,
+        PRE_ENCRYPTION,
+        AUTHENTICATED
+    }
 }

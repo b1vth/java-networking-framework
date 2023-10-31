@@ -11,13 +11,21 @@ import io.netty.util.concurrent.DefaultThreadFactory;
 import lombok.Builder;
 import me.bifu.common.logger.LogManager;
 import me.bifu.common.netty.handler.CloneableHandler;
+import me.bifu.common.netty.handler.callback.CallbackHandler;
+import me.bifu.common.netty.handler.encoder.PacketDecoder;
+import me.bifu.common.netty.handler.encoder.PacketEncoder;
+import me.bifu.common.netty.handler.encoder.PacketLengthHandler;
+import me.bifu.common.netty.handler.event.EventHandler;
 import me.bifu.common.packet.Packet;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
+import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadFactory;
+import java.util.stream.Collectors;
 
 public class Client implements IClient {
 
@@ -56,7 +64,12 @@ public class Client implements IClient {
                 .handler(new ChannelInitializer<>() {
                     @Override
                     protected void initChannel(Channel channel) throws Exception {
-
+                        channel.pipeline().addLast("packetLengthHandler", new PacketLengthHandler());
+                        channel.pipeline().addLast("packetEncoder", new PacketEncoder());
+                        channel.pipeline().addLast("packetDecoder", new PacketDecoder());
+                        sortHandlers(additionalTcpHandlers).forEach((key, value) -> {
+                            channel.pipeline().addLast(key, value);
+                        });
                     }
                 }).option(ChannelOption.SO_KEEPALIVE, true)
                 .connect(ip, port).syncUninterruptibly();
@@ -81,6 +94,16 @@ public class Client implements IClient {
         return disconnectFuture;
     }
 
+    private static LinkedHashMap<String, ChannelHandler> sortHandlers(Map<String, CloneableHandler> toSort) {
+        return toSort.entrySet()
+                .stream()
+                .sorted(Comparator.comparingInt(e -> e.getValue().getPriority()))
+                .collect(Collectors.toMap(Map.Entry::getKey,
+                        Map.Entry::getValue,
+                        (left, right) -> left,
+                        LinkedHashMap::new));
+    }
+
     @Override
     public UUID getUniqueId() {
         return clientUniqueID;
@@ -88,11 +111,41 @@ public class Client implements IClient {
 
     @Override
     public void sendPacket(Packet packet) {
-        this.channel.writeAndFlush(packet);
+        packet.setClientUniqueId(getUniqueId());
+        this.channel.writeAndFlush(packet); //.addListener((ChannelFutureListener) channelFuture -> System.out.println(channelFuture.cause()));
     }
 
     @Override
     public void close() throws InterruptedException, ExecutionException {
         disconnect().get();
+    }
+
+    @Override
+    public void setConnectionState(ConnectionState connectionState) {
+
+    }
+
+    @Override
+    public ConnectionState getConnectionState() {
+        return null;
+    }
+
+    public static class ClientBuilder {
+        private LinkedHashMap<String, CloneableHandler> additionalTcpHandlers = new LinkedHashMap<>();
+
+        public ClientBuilder addAdditionalTcpHandler(String name, CloneableHandler handler) {
+            this.additionalTcpHandlers.put(name, handler);
+            return this;
+        }
+
+        public ClientBuilder addCallbackHandler() {
+            this.additionalTcpHandlers.put("callback-handler", new CallbackHandler());
+            return this;
+        }
+
+        public ClientBuilder addEventHandler() {
+            this.additionalTcpHandlers.put("event-handler", new EventHandler());
+            return this;
+        }
     }
 }

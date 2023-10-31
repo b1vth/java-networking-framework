@@ -15,11 +15,16 @@ import java.util.UUID;
 @Setter
 public abstract class Packet {
 
-    private UUID callbackUUID;
+    private UUID clientUniqueId;
+    private UUID callbackUniqueId;
 
     public abstract void write(final ByteBuf byteBuf);
 
     public abstract void read(final ByteBuf byteBuf);
+
+    public boolean isCallback() {
+        return this.callbackUniqueId != null;
+    }
 
     protected String readString(final ByteBuf buf) {
         byte[] sb = new byte[buf.readShort()];
