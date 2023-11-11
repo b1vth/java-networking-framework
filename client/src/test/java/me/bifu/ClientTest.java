@@ -35,16 +35,26 @@ public class ClientTest {
 
         clientTest.client.connect().thenRun(() -> {
             LogManager.getLogger().info("Successfully connected!");
-            clientTest.client.sendPacket(new ClientVerificationResponsePacket(123));
+            clientTest.client.sendPacket(new ClientVerificationResponsePacket(Client.getCLIENT_VERSION().hashCode()));
             start = System.currentTimeMillis();
 
-            for (int i = 0; i < PACKET_COUNT; i++) {
-                clientTest.client.sendPacket(new TestPacket(payload));
-            }
+            //for (int i = 0; i < PACKET_COUNT; i++) {
+            //    clientTest.client.sendPacket(new TestPacket(payload));
+            //}
 
             // TODO: Check if new callback system works
 
+            try {
+                Thread.sleep(4000);
+                System.out.println("CHUUUJJJ");
+                clientTest.client.sendPacket(new TestPacket("HELLO WORLD!"));
+            } catch (InterruptedException e) {
+                throw new RuntimeException(e);
+            }
+
         });
+
+
 
         while (true) {
             Thread.yield();

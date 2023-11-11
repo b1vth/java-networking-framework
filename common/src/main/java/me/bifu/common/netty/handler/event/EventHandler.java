@@ -8,17 +8,31 @@ import org.greenrobot.eventbus.EventBus;
 
 public class EventHandler extends ChannelInboundHandlerAdapter implements CloneableHandler {
 
+    //private final boolean separateThreadRead;
+    //private static ReceivingThread receivingThread;
+
+    public EventHandler(/*boolean separateThreadRead*/) {
+        //this.separateThreadRead = separateThreadRead;
+        //if(separateThreadRead) {
+        //    this.receivingThread = new ReceivingThread();
+        //    this.receivingThread.start();
+        //}
+    }
+
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-        if(msg instanceof Packet packet) {
-            if(EventBus.getDefault().hasSubscriberForEvent(packet.getClass())) EventBus.getDefault().post(packet);
+        if (msg instanceof Packet packet) {
+         //   if (separateThreadRead)
+        //        receivingThread.addPacketToProcess(packet);
+        //    else
+                if (EventBus.getDefault().hasSubscriberForEvent(packet.getClass())) EventBus.getDefault().post(packet);
             super.channelRead(ctx, msg);
         }
     }
 
     @Override
     public CloneableHandler copy() {
-        return new EventHandler();
+        return new EventHandler(); // separateThreadRead
     }
 
     @Override

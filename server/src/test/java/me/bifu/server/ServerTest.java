@@ -27,6 +27,7 @@ public class ServerTest {
                 .addClientVerificationHandler()
                 .addCallbackHandler()
                 .addEventHandler()
+                .encryptionEnabled(true)
                 .build();
     }
 
@@ -44,6 +45,8 @@ public class ServerTest {
     @Subscribe
     public void onTest(TestPacket testPacket) {
         receivedTestPackets.incrementAndGet();
+
+        System.out.println(testPacket.getData());
 
         if (receivedTestPackets.intValue() >= PACKETS_TO_RECEIVE) {
             server.getClientHolder().getData(testPacket.getClientUniqueId()).ifPresent(client -> client.sendPacket(new TestPacket("")));

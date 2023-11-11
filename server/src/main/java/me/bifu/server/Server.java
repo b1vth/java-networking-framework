@@ -10,22 +10,27 @@ import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
-import lombok.Getter;
-import me.bifu.common.logger.LogManager;
 import lombok.Builder;
+import lombok.Getter;
+import me.bifu.common.encryption.CryptManager;
+import me.bifu.common.logger.LogManager;
 import me.bifu.common.netty.handler.CloneableHandler;
 import me.bifu.common.netty.handler.callback.CallbackHandler;
 import me.bifu.common.netty.handler.encoder.PacketDecoder;
 import me.bifu.common.netty.handler.encoder.PacketEncoder;
 import me.bifu.common.netty.handler.encoder.PacketLengthHandler;
+import me.bifu.common.netty.handler.event.EventHandler;
 import me.bifu.common.packet.Packet;
 import me.bifu.server.client.ClientHolder;
+import me.bifu.server.listener.EncryptionResponsePacketListener;
+import me.bifu.server.listener.PostClientCreationEncryptionListener;
 import me.bifu.server.netty.handler.ProtocolDetectionHandler;
 import me.bifu.server.netty.handler.tcp.ClientCreationHandler;
 import me.bifu.server.netty.handler.tcp.ClientVerificationHandler;
-import me.bifu.common.netty.handler.event.EventHandler;
+import org.greenrobot.eventbus.EventBus;
 
 import java.io.IOException;
+import java.security.KeyPair;
 import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.Map;
@@ -52,7 +57,7 @@ public class Server implements IServer {
     private final ClientHolder clientHolder;
 
     @Builder
-    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder) {
+    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled) {
         this.ip = ip;
         this.port = port;
         this.bossGroupThreadCount = bossGroupThreadCount;
@@ -60,6 +65,12 @@ public class Server implements IServer {
         this.additionalTcpHandlers = additionalTcpHandlers;
         this.additionalHttpHandlers = additionalHttpHandlers;
         this.clientHolder = clientHolder;
+
+        if(encryptionEnabled) {
+            final KeyPair serverKeyPair = CryptManager.generateKeyPair();
+            EventBus.getDefault().register(new PostClientCreationEncryptionListener(serverKeyPair));
+            EventBus.getDefault().register(new EncryptionResponsePacketListener(serverKeyPair, clientHolder));
+        }
     }
 
     @Override
@@ -82,7 +93,7 @@ public class Server implements IServer {
                             channel.config().setOption(ChannelOption.IP_TOS, 0x18);
                             channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
 
-                            channel.pipeline().addLast("protocol-verification", new ProtocolDetectionHandler(sortedTcpHandlers, sortedHttpHandlers));
+                            channel.pipeline().addLast("protocolVerification", new ProtocolDetectionHandler(sortedTcpHandlers, sortedHttpHandlers));
 
                             // TODO: Create default channel initializer,
                             //      add protocol verification, DONE
@@ -91,7 +102,9 @@ public class Server implements IServer {
                             //      packet decoders, DONE
                             //      callback handlers, // DONE
                             //      event handlers, // DONE
-                            //      error handlers,
+                            //      error handlers, // DONE
+                            //      encryption handlers // DONE first server sends encryption request with public rsa key, then client sends new AES as well as own public key encrypted, server starts to encrypt data using AES sent by client
+                            //      compression handlers ->
                             //      possibly prometheus statistics handler
                             //      and more
                         }

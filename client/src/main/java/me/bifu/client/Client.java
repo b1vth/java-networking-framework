@@ -9,25 +9,32 @@ import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import lombok.Builder;
+import lombok.Getter;
+import me.bifu.client.listener.EncryptionRequestPacketListener;
 import me.bifu.common.logger.LogManager;
 import me.bifu.common.netty.handler.CloneableHandler;
 import me.bifu.common.netty.handler.callback.CallbackHandler;
 import me.bifu.common.netty.handler.encoder.PacketDecoder;
 import me.bifu.common.netty.handler.encoder.PacketEncoder;
 import me.bifu.common.netty.handler.encoder.PacketLengthHandler;
+import me.bifu.common.netty.handler.encryption.DecryptionHandler;
+import me.bifu.common.netty.handler.encryption.EncryptionHandler;
 import me.bifu.common.netty.handler.event.EventHandler;
 import me.bifu.common.packet.Packet;
+import org.greenrobot.eventbus.EventBus;
 
-import java.util.Comparator;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.UUID;
+import javax.crypto.SecretKey;
+import java.io.IOException;
+import java.util.*;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ThreadFactory;
 import java.util.stream.Collectors;
 
 public class Client implements IClient {
+
+    @Getter
+    private static final String CLIENT_VERSION = getVersion();
 
     private final String ip;
     private final int port;
@@ -47,6 +54,8 @@ public class Client implements IClient {
         this.port = port;
         this.workerGroupThreadCount = workerGroupThreadCount;
         this.additionalTcpHandlers = additionalTcpHandlers;
+
+        System.out.println(getVersion());
     }
 
     @Override
@@ -65,8 +74,8 @@ public class Client implements IClient {
                     @Override
                     protected void initChannel(Channel channel) throws Exception {
                         channel.pipeline().addLast("packetLengthHandler", new PacketLengthHandler());
-                        channel.pipeline().addLast("packetEncoder", new PacketEncoder());
                         channel.pipeline().addLast("packetDecoder", new PacketDecoder());
+                        channel.pipeline().addLast("packetEncoder", new PacketEncoder());
                         sortHandlers(additionalTcpHandlers).forEach((key, value) -> {
                             channel.pipeline().addLast(key, value);
                         });
@@ -77,6 +86,7 @@ public class Client implements IClient {
         if (future.isSuccess()) {
             LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
             channel = future.channel();
+            EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
             clientCompletableFuture.complete(true);
         } else {
             LogManager.getLogger().error("Encountered exception when connecting to server: {%s}".formatted(future.cause().getMessage()));
@@ -121,13 +131,33 @@ public class Client implements IClient {
     }
 
     @Override
-    public void setConnectionState(ConnectionState connectionState) {
+    public void enableEncryption(SecretKey secretKey) {
+        this.channel.pipeline().addBefore("packetDecoder", "decrypt", new DecryptionHandler(secretKey));
+        this.channel.pipeline().addBefore("packetDecoder", "encrypt", new EncryptionHandler(secretKey));
+        channel.pipeline().forEach((entry) -> {
+            System.out.println(entry.getKey());
+        });
+    }
 
+    @Override
+    public void setConnectionState(ConnectionState connectionState) {
+        // for now does nothing
     }
 
     @Override
     public ConnectionState getConnectionState() {
         return null;
+    }
+
+    private static String getVersion() {
+        final Properties properties = new Properties();
+        try {
+            properties.load(Client.class.getClassLoader().getResourceAsStream("project.properties"));
+        } catch (IOException e) {
+            LogManager.getLogger().error("Could not find project.properties file!");
+            throw new RuntimeException(e);
+        }
+        return properties.getProperty("version");
     }
 
     public static class ClientBuilder {
