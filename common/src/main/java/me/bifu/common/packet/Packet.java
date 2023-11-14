@@ -17,6 +17,7 @@ public abstract class Packet {
 
     private UUID clientUniqueId;
     private UUID callbackUniqueId;
+    private boolean handled;
 
     public abstract void write(final ByteBuf byteBuf);
 
@@ -24,6 +25,11 @@ public abstract class Packet {
 
     public boolean isCallback() {
         return this.callbackUniqueId != null;
+    }
+
+    public Packet setCallbackUniqueId(UUID callbackUniqueId) {
+        this.callbackUniqueId = callbackUniqueId;
+        return this;
     }
 
     protected String readString(final ByteBuf buf) {

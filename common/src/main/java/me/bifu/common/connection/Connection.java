@@ -1,5 +1,6 @@
 package me.bifu.common.connection;
 
+import io.netty.channel.Channel;
 import me.bifu.common.packet.Packet;
 
 import javax.crypto.SecretKey;
@@ -17,6 +18,8 @@ public interface Connection {
     void setConnectionState(ConnectionState connectionState);
 
     ConnectionState getConnectionState();
+
+    Channel getChannel();
 
     enum ConnectionState {
         PRE_AUTH,

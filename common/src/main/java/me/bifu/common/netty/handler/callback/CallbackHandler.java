@@ -10,7 +10,8 @@ public class CallbackHandler extends ChannelInboundHandlerAdapter implements Clo
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-        if(msg instanceof Packet packet) {
+        if(msg instanceof Packet) {
+            Packet packet = (Packet) msg;
             ClientAdapter.getCallbackCatcher().complete(packet);
             super.channelRead(ctx, msg);
         }

@@ -4,44 +4,34 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToMessageDecoder;
 import lombok.RequiredArgsConstructor;
+import me.bifu.common.encryption.CryptManager;
 
 import javax.crypto.Cipher;
 import javax.crypto.SecretKey;
 import javax.crypto.spec.IvParameterSpec;
+import java.security.Key;
 import java.security.SecureRandom;
+import java.util.Arrays;
 import java.util.List;
 
 @RequiredArgsConstructor
 public class DecryptionHandler extends MessageToMessageDecoder<ByteBuf> {
 
-    private final SecretKey secretKey;
-    private Cipher cipher;
+    private final Key secretKey;
+    private CryptManager cryptManager;
 
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf msg, List<Object> out) throws Exception {
         try {
-            if (this.cipher == null) {
-                this.cipher = Cipher.getInstance("AES/CFB8/NoPadding");
-                this.cipher.init(Cipher.DECRYPT_MODE, secretKey, generateIvParameter());
+            if (this.cryptManager == null) {
+                Cipher cipher = Cipher.getInstance("AES/CFB8/NoPadding");
+                cipher.init(Cipher.DECRYPT_MODE, secretKey, new IvParameterSpec(Arrays.copyOfRange(secretKey.getEncoded(), 0, 16)));
+                cryptManager = new CryptManager(cipher);
             }
 
-            int outputSize = this.cipher.getOutputSize(msg.readableBytes());
-            byte[] decryptedData = new byte[outputSize];
-
-            msg.readBytes(decryptedData);
-            decryptedData = this.cipher.doFinal(decryptedData);
-
-            final ByteBuf decryptedBuf = ctx.alloc().buffer(decryptedData.length);
-            decryptedBuf.writeBytes(decryptedData);
-            out.add(decryptedBuf);
+            out.add(cryptManager.decryptByteArray(ctx, msg));
         } catch (Exception e) {
             e.printStackTrace();
         }
-    }
-
-    public static IvParameterSpec generateIvParameter() {
-        byte iv[] = new byte[16];
-        new SecureRandom().nextBytes(iv);
-        return new IvParameterSpec(iv);
     }
 }

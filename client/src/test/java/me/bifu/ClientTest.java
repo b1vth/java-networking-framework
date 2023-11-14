@@ -45,7 +45,7 @@ public class ClientTest {
             // TODO: Check if new callback system works
 
             try {
-                Thread.sleep(4000);
+                Thread.sleep(1000);
                 System.out.println("CHUUUJJJ");
                 clientTest.client.sendPacket(new TestPacket("HELLO WORLD!"));
             } catch (InterruptedException e) {

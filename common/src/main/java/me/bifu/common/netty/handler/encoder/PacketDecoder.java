@@ -24,6 +24,7 @@ public class PacketDecoder extends MessageToMessageDecoder<ByteBuf> implements C
             else clientUUID = null;
 
             final int packetID = msg.readInt();
+
             final Packet packet = PacketManager.getPacket(packetID);
 
             final boolean isCallback = msg.readBoolean();
@@ -38,7 +39,7 @@ public class PacketDecoder extends MessageToMessageDecoder<ByteBuf> implements C
                 }
             }
         } catch (Exception e) {
-            LogManager.getLogger().error("Encountered deserialization exception: {%s}".formatted(e.getMessage()));
+            LogManager.getLogger().error(String.format("Encountered deserialization exception: {%s}", e.getMessage()));
         }
     }
 

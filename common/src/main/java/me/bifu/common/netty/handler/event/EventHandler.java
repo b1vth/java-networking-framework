@@ -21,7 +21,8 @@ public class EventHandler extends ChannelInboundHandlerAdapter implements Clonea
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
-        if (msg instanceof Packet packet) {
+        if (msg instanceof Packet) {
+            Packet packet = (Packet) msg;
          //   if (separateThreadRead)
         //        receivingThread.addPacketToProcess(packet);
         //    else

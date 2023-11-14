@@ -121,15 +121,15 @@ public class Server implements IServer {
     }
 
     private LinkedHashMap<String, ChannelHandler> prepareTcpHandlers() {
-        final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = sortHandlers(additionalTcpHandlers);
-        final LinkedHashMap<String, ChannelHandler> newHttpMap = new LinkedHashMap<>();
+        final LinkedHashMap<String, ChannelHandler> sortedTcpHandlers = sortHandlers(additionalTcpHandlers);
+        final LinkedHashMap<String, ChannelHandler> newTcpMap = new LinkedHashMap<>();
 
-        newHttpMap.put("packetLengthHandler", new PacketLengthHandler());
-        newHttpMap.put("packetDecoder", new PacketDecoder());
-        newHttpMap.put("packetEncoder", new PacketEncoder());
+        newTcpMap.put("packetLengthHandler", new PacketLengthHandler());
+        newTcpMap.put("packetDecoder", new PacketDecoder());
+        newTcpMap.put("packetEncoder", new PacketEncoder());
 
-        newHttpMap.putAll(sortedHttpHandlers);
-        return newHttpMap;
+        newTcpMap.putAll(sortedTcpHandlers);
+        return newTcpMap;
     }
 
     private LinkedHashMap<String, ChannelHandler> prepareHttpHandlers() {

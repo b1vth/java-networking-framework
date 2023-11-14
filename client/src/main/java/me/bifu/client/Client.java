@@ -40,6 +40,7 @@ public class Client implements IClient {
     private final int port;
     private final UUID clientUniqueID;
     private final int workerGroupThreadCount;
+    @Getter
     private Channel channel;
 
     private EventLoopGroup bossGroup;
@@ -84,12 +85,12 @@ public class Client implements IClient {
                 .connect(ip, port).syncUninterruptibly();
 
         if (future.isSuccess()) {
-            LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
+            //LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
             channel = future.channel();
             EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
             clientCompletableFuture.complete(true);
         } else {
-            LogManager.getLogger().error("Encountered exception when connecting to server: {%s}".formatted(future.cause().getMessage()));
+            LogManager.getLogger().error(String.format("Encountered exception when connecting to server: {%s}", future.cause().getMessage()));
             clientCompletableFuture.cancel(true);
         }
 
@@ -122,7 +123,7 @@ public class Client implements IClient {
     @Override
     public void sendPacket(Packet packet) {
         packet.setClientUniqueId(getUniqueId());
-        this.channel.writeAndFlush(packet); //.addListener((ChannelFutureListener) channelFuture -> System.out.println(channelFuture.cause()));
+        this.channel.writeAndFlush(packet);
     }
 
     @Override
@@ -132,9 +133,15 @@ public class Client implements IClient {
 
     @Override
     public void enableEncryption(SecretKey secretKey) {
+        System.out.println("Channel handlers!");
+        this.channel.pipeline().forEach((entry) -> {
+            System.out.println(entry.getKey());
+        });
         this.channel.pipeline().addBefore("packetDecoder", "decrypt", new DecryptionHandler(secretKey));
         this.channel.pipeline().addBefore("packetDecoder", "encrypt", new EncryptionHandler(secretKey));
-        channel.pipeline().forEach((entry) -> {
+
+        System.out.println("Channel handlers!");
+        this.channel.pipeline().forEach((entry) -> {
             System.out.println(entry.getKey());
         });
     }

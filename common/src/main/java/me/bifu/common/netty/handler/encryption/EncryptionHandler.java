@@ -4,44 +4,31 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.MessageToByteEncoder;
 import lombok.RequiredArgsConstructor;
+import me.bifu.common.encryption.CryptManager;
 
-import javax.crypto.BadPaddingException;
 import javax.crypto.Cipher;
-import javax.crypto.IllegalBlockSizeException;
-import javax.crypto.SecretKey;
 import javax.crypto.spec.IvParameterSpec;
-import java.security.SecureRandom;
+import java.security.Key;
+import java.util.Arrays;
 
 @RequiredArgsConstructor
 public class EncryptionHandler extends MessageToByteEncoder<ByteBuf> {
 
-    private final SecretKey secretKey;
-    private Cipher cipher;
+    private final Key secretKey;
+    private CryptManager cryptManager;
 
     @Override
     protected void encode(ChannelHandlerContext ctx, ByteBuf msg, ByteBuf out) throws Exception {
         try {
-            if (this.cipher == null) {
-                cipher = Cipher.getInstance("AES/CFB8/NoPadding");
-                cipher.init(Cipher.ENCRYPT_MODE, secretKey, generateIvParameter());
+            if (this.cryptManager == null) {
+                Cipher cipher = Cipher.getInstance("AES/CFB8/NoPadding");
+                cipher.init(Cipher.ENCRYPT_MODE, secretKey, new IvParameterSpec(Arrays.copyOfRange(secretKey.getEncoded(), 0, 16)));
+                cryptManager = new CryptManager(cipher);
             }
 
-            out.writeBytes(encryptData(cipher, msg));
+            cryptManager.encryptByteArray(msg, out);
         } catch (Exception e) {
             e.printStackTrace();
         }
-    }
-
-    private static byte[] encryptData(Cipher cipher, ByteBuf data) throws IllegalBlockSizeException, BadPaddingException {
-        int outputSize = cipher.getOutputSize(data.readableBytes());
-        byte[] encryptedData = new byte[outputSize];
-        data.readBytes(encryptedData);
-        return cipher.doFinal(encryptedData);
-    }
-
-    public static IvParameterSpec generateIvParameter() {
-        byte[] iv = new byte[16];
-        new SecureRandom().nextBytes(iv);
-        return new IvParameterSpec(iv);
     }
 }

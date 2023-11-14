@@ -6,6 +6,6 @@ import org.slf4j.LoggerFactory;
 public class LogManager {
 
     public static Logger getLogger() {
-        return LoggerFactory.getLogger(org.slf4j.helpers.Util.getCallingClass());
+        return LoggerFactory.getLogger("Inzynierka");
     }
 }

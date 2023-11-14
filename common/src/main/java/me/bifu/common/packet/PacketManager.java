@@ -29,7 +29,7 @@ public class PacketManager {
         try {
             return packetMap.get(id).getDeclaredConstructor().newInstance();
         } catch(InstantiationException | IllegalAccessException | IllegalArgumentException | InvocationTargetException | NoSuchMethodException | SecurityException e) {
-            LogManager.getLogger().error("Failed to get packet with id {%d}: %s".formatted(id, e.getMessage()));
+            LogManager.getLogger().error(String.format("Failed to get packet with id {%d}: %s", id, e.getMessage()));
         }
         return null;
     }
