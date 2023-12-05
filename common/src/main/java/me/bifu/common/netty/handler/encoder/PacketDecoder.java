@@ -8,6 +8,7 @@ import me.bifu.common.logger.LogManager;
 import me.bifu.common.netty.handler.CloneableHandler;
 import me.bifu.common.packet.Packet;
 import me.bifu.common.packet.PacketManager;
+import me.bifu.common.util.StackTraceUtil;
 
 import java.util.List;
 import java.util.UUID;
@@ -39,7 +40,7 @@ public class PacketDecoder extends MessageToMessageDecoder<ByteBuf> implements C
                 }
             }
         } catch (Exception e) {
-            LogManager.getLogger().error(String.format("Encountered deserialization exception: {%s}", e.getMessage()));
+            LogManager.getLogger().error(String.format("Encountered deserialization exception: {%s}", StackTraceUtil.stackTraceToString(e)));
         }
     }
 

@@ -9,12 +9,12 @@ import org.greenrobot.eventbus.Subscribe;
 
 public class ClientTest {
 
-    private static final long PACKET_COUNT = 100000;
+    private static final long PACKET_COUNT = 200000;
 
     static long start;
     static long end;
     static long timeSeconds;
-    private static final int BYTES = Short.MAX_VALUE;
+    private static final int BYTES = 5/*Short.MAX_VALUE*/;
     private static final String payload = "0".repeat(BYTES);
 
     private final Client client;
@@ -26,7 +26,7 @@ public class ClientTest {
                 .port(8888)
                 .workerGroupThreadCount(4)
                 .addCallbackHandler()
-                .addEventHandler()
+                .addEventHandler(false)
                 .build();
     }
 
@@ -45,16 +45,14 @@ public class ClientTest {
             // TODO: Check if new callback system works
 
             try {
-                Thread.sleep(1000);
-                System.out.println("CHUUUJJJ");
-                clientTest.client.sendPacket(new TestPacket("HELLO WORLD!"));
+                Thread.sleep(2000);
+                for (int i = 0; i <= PACKET_COUNT; i++)
+                    clientTest.client.sendPacket(new TestPacket("HELLO WORLD!"));
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
             }
 
         });
-
-
 
         while (true) {
             Thread.yield();

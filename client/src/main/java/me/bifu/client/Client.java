@@ -36,8 +36,8 @@ public class Client implements IClient {
     @Getter
     private static final String CLIENT_VERSION = getVersion();
 
-    private final String ip;
-    private final int port;
+    private String ip;
+    private int port;
     private final UUID clientUniqueID;
     private final int workerGroupThreadCount;
     @Getter
@@ -61,6 +61,48 @@ public class Client implements IClient {
 
     @Override
     public CompletableFuture<Boolean> connect() {
+        final boolean epoolAvailable = Epoll.isAvailable();
+
+        final CompletableFuture<Boolean> clientCompletableFuture = new CompletableFuture<>();
+
+        ThreadFactory workerFactory = new DefaultThreadFactory("hermes-worker", true);
+
+        final EventLoopGroup workerGroup = epoolAvailable ? new EpollEventLoopGroup((workerGroupThreadCount), workerFactory) : new NioEventLoopGroup(workerGroupThreadCount, workerFactory);
+
+        final ChannelFuture future = new Bootstrap().channel(epoolAvailable ? EpollSocketChannel.class : NioSocketChannel.class)
+                .group(workerGroup)
+                .handler(new ChannelInitializer<>() {
+                    @Override
+                    protected void initChannel(Channel channel) throws Exception {
+                        channel.pipeline().addLast("packetLengthHandler", new PacketLengthHandler());
+                        channel.pipeline().addLast("packetDecoder", new PacketDecoder());
+                        channel.pipeline().addLast("packetEncoder", new PacketEncoder());
+                        sortHandlers(additionalTcpHandlers).forEach((key, value) -> {
+                            channel.pipeline().addLast(key, value);
+                        });
+                    }
+                }).option(ChannelOption.SO_KEEPALIVE, true)
+                .connect(ip, port).syncUninterruptibly();
+
+        if (future.isSuccess()) {
+            //LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
+            channel = future.channel();
+            EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
+            clientCompletableFuture.complete(true);
+        } else {
+            LogManager.getLogger().error(String.format("Encountered exception when connecting to server: {%s}", future.cause().getMessage()));
+            clientCompletableFuture.cancel(true);
+        }
+
+        return clientCompletableFuture;
+    }
+
+    @Override
+    public CompletableFuture<Boolean> connect(String ip, int port) {
+
+        this.ip = ip;
+        this.port = port;
+
         final boolean epoolAvailable = Epoll.isAvailable();
 
         final CompletableFuture<Boolean> clientCompletableFuture = new CompletableFuture<>();
@@ -133,17 +175,8 @@ public class Client implements IClient {
 
     @Override
     public void enableEncryption(SecretKey secretKey) {
-        System.out.println("Channel handlers!");
-        this.channel.pipeline().forEach((entry) -> {
-            System.out.println(entry.getKey());
-        });
         this.channel.pipeline().addBefore("packetDecoder", "decrypt", new DecryptionHandler(secretKey));
         this.channel.pipeline().addBefore("packetDecoder", "encrypt", new EncryptionHandler(secretKey));
-
-        System.out.println("Channel handlers!");
-        this.channel.pipeline().forEach((entry) -> {
-            System.out.println(entry.getKey());
-        });
     }
 
     @Override
@@ -180,8 +213,8 @@ public class Client implements IClient {
             return this;
         }
 
-        public ClientBuilder addEventHandler() {
-            this.additionalTcpHandlers.put("event-handler", new EventHandler());
+        public ClientBuilder addEventHandler(boolean enableReceivingThread) {
+            this.additionalTcpHandlers.put("eventHandler", new EventHandler(enableReceivingThread));
             return this;
         }
     }

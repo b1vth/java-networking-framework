@@ -27,8 +27,11 @@ public class EncryptionHandler extends MessageToByteEncoder<ByteBuf> {
             }
 
             cryptManager.encryptByteArray(msg, out);
+
         } catch (Exception e) {
             e.printStackTrace();
         }
     }
+
+
 }

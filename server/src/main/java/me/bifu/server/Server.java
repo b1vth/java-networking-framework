@@ -206,8 +206,8 @@ public class Server implements IServer {
             return this;
         }
 
-        public ServerBuilder addEventHandler() {
-            this.additionalTcpHandlers.put("eventHandler", new EventHandler());
+        public ServerBuilder addEventHandler(boolean enableReceivingThread) {
+            this.additionalTcpHandlers.put("eventHandler", new EventHandler(enableReceivingThread));
             return this;
         }
     }

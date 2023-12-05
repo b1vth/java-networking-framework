@@ -1,6 +1,7 @@
 package me.bifu.server;
 
 import lombok.Getter;
+import me.bifu.common.netty.handler.thread.ReceivingThread;
 import me.bifu.common.packet.impl.TestPacket;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -14,7 +15,7 @@ public class ServerTest {
 
     static AtomicInteger receivedTestPackets = new AtomicInteger(0);
 
-    private final static int PACKETS_TO_RECEIVE = 100000;
+    private final static int PACKETS_TO_RECEIVE = 200000;
 
     public ServerTest() {
         EventBus.getDefault().register(this);
@@ -26,7 +27,7 @@ public class ServerTest {
                 .addClientCreationHandler()
                 .addClientVerificationHandler()
                 .addCallbackHandler()
-                .addEventHandler()
+                .addEventHandler(true)
                 .encryptionEnabled(true)
                 .build();
     }
@@ -46,7 +47,7 @@ public class ServerTest {
     public void onTest(TestPacket testPacket) {
         receivedTestPackets.incrementAndGet();
 
-        System.out.println(testPacket.getData());
+        //System.out.println(Thread.currentThread() + " " + testPacket.getData());
 
         if (receivedTestPackets.intValue() >= PACKETS_TO_RECEIVE) {
             server.getClientHolder().getData(testPacket.getClientUniqueId()).ifPresent(client -> client.sendPacket(new TestPacket("")));
