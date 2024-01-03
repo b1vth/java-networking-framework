@@ -22,6 +22,7 @@ public class PacketManager {
         registerPacket(ClientVerificationResponsePacket.class);
         registerPacket(EncryptionRequestPacket.class);
         registerPacket(EncryptionResponsePacket.class);
+        registerPacket(ConnectionStateChangePacket.class);
         registerPacket(TestPacket.class);
     }
 

@@ -10,6 +10,7 @@ import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import lombok.Builder;
 import lombok.Getter;
+import me.bifu.client.listener.ConnectionStateChangePacketListener;
 import me.bifu.client.listener.EncryptionRequestPacketListener;
 import me.bifu.common.logger.LogManager;
 import me.bifu.common.netty.handler.CloneableHandler;
@@ -40,6 +41,10 @@ public class Client implements IClient {
     private int port;
     private final UUID clientUniqueID;
     private final int workerGroupThreadCount;
+
+    @Getter
+    private ConnectionState connectionState = ConnectionState.PRE_AUTH;
+
     @Getter
     private Channel channel;
 
@@ -48,6 +53,8 @@ public class Client implements IClient {
 
     private final LinkedHashMap<String, CloneableHandler> additionalTcpHandlers;
 
+    private final List<Packet> packetsToSend = new ArrayList<>();
+
     @Builder
     public Client(String ip, int port, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers) {
         this.clientUniqueID = UUID.randomUUID();
@@ -55,8 +62,6 @@ public class Client implements IClient {
         this.port = port;
         this.workerGroupThreadCount = workerGroupThreadCount;
         this.additionalTcpHandlers = additionalTcpHandlers;
-
-        System.out.println(getVersion());
     }
 
     @Override
@@ -84,10 +89,12 @@ public class Client implements IClient {
                 }).option(ChannelOption.SO_KEEPALIVE, true)
                 .connect(ip, port).syncUninterruptibly();
 
+        EventBus.getDefault().register(new ConnectionStateChangePacketListener(this));
+        EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
+
         if (future.isSuccess()) {
             //LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
             channel = future.channel();
-            EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
             clientCompletableFuture.complete(true);
         } else {
             LogManager.getLogger().error(String.format("Encountered exception when connecting to server: {%s}", future.cause().getMessage()));
@@ -127,9 +134,7 @@ public class Client implements IClient {
                 .connect(ip, port).syncUninterruptibly();
 
         if (future.isSuccess()) {
-            //LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
             channel = future.channel();
-            EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
             clientCompletableFuture.complete(true);
         } else {
             LogManager.getLogger().error(String.format("Encountered exception when connecting to server: {%s}", future.cause().getMessage()));
@@ -164,6 +169,11 @@ public class Client implements IClient {
 
     @Override
     public void sendPacket(Packet packet) {
+        if(this.connectionState != ConnectionState.AUTHENTICATED && !packet.isSystemPacket()) {
+            this.packetsToSend.add(packet);
+            System.out.println("ConnectionState is not authenticated... adding to list " + packetsToSend.size());
+            return;
+        }
         packet.setClientUniqueId(getUniqueId());
         this.channel.writeAndFlush(packet);
     }
@@ -181,12 +191,11 @@ public class Client implements IClient {
 
     @Override
     public void setConnectionState(ConnectionState connectionState) {
-        // for now does nothing
-    }
-
-    @Override
-    public ConnectionState getConnectionState() {
-        return null;
+        this.connectionState = connectionState;
+        if(this.connectionState == ConnectionState.AUTHENTICATED && !packetsToSend.isEmpty()) {
+            System.out.println("Connection authenticated sending " + packetsToSend.size() + " packets");
+            packetsToSend.forEach(this::sendPacket);
+        }
     }
 
     private static String getVersion() {

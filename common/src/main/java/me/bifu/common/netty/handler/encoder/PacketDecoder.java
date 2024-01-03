@@ -11,34 +11,28 @@ import me.bifu.common.packet.PacketManager;
 import me.bifu.common.util.StackTraceUtil;
 
 import java.util.List;
-import java.util.UUID;
 
 public class PacketDecoder extends MessageToMessageDecoder<ByteBuf> implements CloneableHandler {
 
     @Override
-    public void decode(ChannelHandlerContext ctx, ByteBuf msg, List<Object> list) throws Exception {
+    public void decode(ChannelHandlerContext ctx, ByteBuf byteBuf, List<Object> list) throws Exception {
         try {
-            final boolean withServerID = msg.readBoolean();
 
-            final UUID clientUUID;
-            if (withServerID) clientUUID = new UUID(msg.readLong(), msg.readLong());
-            else clientUUID = null;
-
-            final int packetID = msg.readInt();
-
+            final int packetID = byteBuf.readInt();
             final Packet packet = PacketManager.getPacket(packetID);
 
-            final boolean isCallback = msg.readBoolean();
-
             if (packet != null) {
-                if (withServerID) packet.setClientUniqueId(clientUUID);
-                if (isCallback) packet.setCallbackUniqueId(new UUID(msg.readLong(), msg.readLong()));
-                packet.read(msg);
-                list.add(packet);
-                if (msg.readableBytes() > 0) {
-                    throw new PacketNotFullyReadException("Packet " + packet.getClass().getName() + " had been not fully read!");
+                packet.preRead(byteBuf);
+
+                packet.read(byteBuf);
+
+                if (byteBuf.readableBytes() > 0) {
+                    throw new PacketNotFullyReadException("Packet " + getClass().getName() + " had been not fully read!");
                 }
+
+                list.add(packet);
             }
+
         } catch (Exception e) {
             LogManager.getLogger().error(String.format("Encountered deserialization exception: {%s}", StackTraceUtil.stackTraceToString(e)));
         }

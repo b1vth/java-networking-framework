@@ -27,6 +27,7 @@ public class EventHandler extends ChannelInboundHandlerAdapter implements Clonea
             if (separateThreadRead)
                 receivingThread.addPacketToProcess(packet);
             else if (EventBus.getDefault().hasSubscriberForEvent(packet.getClass())) EventBus.getDefault().post(packet);
+            else System.out.println("No subscriber for " + packet.getClass().getName());
             super.channelRead(ctx, msg);
         }
     }

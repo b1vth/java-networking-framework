@@ -1,17 +1,23 @@
 package me.bifu.common.packet.impl;
 
 import io.netty.buffer.ByteBuf;
-import lombok.AllArgsConstructor;
 import lombok.Getter;
-import lombok.NoArgsConstructor;
 import me.bifu.common.packet.Packet;
 
-@AllArgsConstructor
-@NoArgsConstructor
 @Getter
 public class ClientVerificationResponsePacket extends Packet {
 
     private long response;
+
+    public ClientVerificationResponsePacket(long response) {
+        super.systemPacket = true;
+        this.response = response;
+    }
+
+    public ClientVerificationResponsePacket() {
+        super.systemPacket = true;
+    }
+
     @Override
     public void write(ByteBuf byteBuf) {
         writeVarLong(byteBuf, response);

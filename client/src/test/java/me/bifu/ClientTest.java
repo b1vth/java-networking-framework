@@ -9,7 +9,7 @@ import org.greenrobot.eventbus.Subscribe;
 
 public class ClientTest {
 
-    private static final long PACKET_COUNT = 200000;
+    private static final long PACKET_COUNT = 200 ;
 
     static long start;
     static long end;
@@ -30,7 +30,7 @@ public class ClientTest {
                 .build();
     }
 
-    public static void main(String[] args) throws Exception {
+    public static void main(String[] args) {
         ClientTest clientTest = new ClientTest();
 
         clientTest.client.connect().thenRun(() -> {
@@ -38,19 +38,19 @@ public class ClientTest {
             clientTest.client.sendPacket(new ClientVerificationResponsePacket(Client.getCLIENT_VERSION().hashCode()));
             start = System.currentTimeMillis();
 
-            //for (int i = 0; i < PACKET_COUNT; i++) {
-            //    clientTest.client.sendPacket(new TestPacket(payload));
-            //}
+            for (int i = 0; i < PACKET_COUNT; i++) {
+                clientTest.client.sendPacket(new TestPacket(payload));
+            }
 
             // TODO: Check if new callback system works
 
-            try {
+            /*try {
                 Thread.sleep(2000);
                 for (int i = 0; i <= PACKET_COUNT; i++)
                     clientTest.client.sendPacket(new TestPacket("HELLO WORLD!"));
             } catch (InterruptedException e) {
                 throw new RuntimeException(e);
-            }
+            }*/
 
         });
 

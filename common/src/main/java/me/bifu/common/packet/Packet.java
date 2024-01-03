@@ -5,6 +5,7 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
+import me.bifu.common.exception.PacketNotFullyReadException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -18,10 +19,42 @@ public abstract class Packet {
     private UUID clientUniqueId;
     private UUID callbackUniqueId;
     private boolean handled;
+    protected boolean systemPacket;
 
     public abstract void write(final ByteBuf byteBuf);
 
     public abstract void read(final ByteBuf byteBuf);
+
+    public void preWrite(final ByteBuf byteBuf) {
+        final boolean withServerID = getClientUniqueId() != null;
+        byteBuf.writeBoolean(withServerID);
+
+        if (withServerID) {
+            byteBuf.writeLong(getClientUniqueId().getMostSignificantBits());
+            byteBuf.writeLong(getClientUniqueId().getLeastSignificantBits());
+        }
+
+        byteBuf.writeBoolean(getCallbackUniqueId() != null);
+        if (getCallbackUniqueId() != null) {
+            byteBuf.writeLong(getCallbackUniqueId().getMostSignificantBits());
+            byteBuf.writeLong(getCallbackUniqueId().getLeastSignificantBits());
+        }
+        byteBuf.writeBoolean(isSystemPacket());
+    }
+
+    public void preRead(final ByteBuf byteBuf) throws PacketNotFullyReadException {
+        final boolean withServerID = byteBuf.readBoolean();
+
+        final UUID clientUUID;
+        if (withServerID) clientUUID = new UUID(byteBuf.readLong(), byteBuf.readLong());
+        else clientUUID = null;
+        final boolean isCallback = byteBuf.readBoolean();
+
+            if (withServerID) setClientUniqueId(clientUUID);
+            if (isCallback) setCallbackUniqueId(new UUID(byteBuf.readLong(), byteBuf.readLong()));
+
+            setSystemPacket(byteBuf.readBoolean());
+    }
 
     public boolean isCallback() {
         return this.callbackUniqueId != null;

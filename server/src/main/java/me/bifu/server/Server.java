@@ -23,7 +23,7 @@ import me.bifu.common.netty.handler.event.EventHandler;
 import me.bifu.common.packet.Packet;
 import me.bifu.server.client.ClientHolder;
 import me.bifu.server.listener.EncryptionResponsePacketListener;
-import me.bifu.server.listener.PostClientCreationEncryptionListener;
+import me.bifu.server.listener.PostClientVerificationEncryptionListener;
 import me.bifu.server.netty.handler.ProtocolDetectionHandler;
 import me.bifu.server.netty.handler.tcp.ClientCreationHandler;
 import me.bifu.server.netty.handler.tcp.ClientVerificationHandler;
@@ -68,8 +68,12 @@ public class Server implements IServer {
 
         if(encryptionEnabled) {
             final KeyPair serverKeyPair = CryptManager.generateKeyPair();
-            EventBus.getDefault().register(new PostClientCreationEncryptionListener(serverKeyPair));
+            EventBus.getDefault().register(new PostClientVerificationEncryptionListener(serverKeyPair));
             EventBus.getDefault().register(new EncryptionResponsePacketListener(serverKeyPair, clientHolder));
+            if(additionalTcpHandlers.containsKey("clientVerification")) {
+                additionalTcpHandlers.remove("clientVerification");
+                additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(true, 10, clientHolder));
+            }
         }
     }
 
@@ -104,7 +108,6 @@ public class Server implements IServer {
                             //      event handlers, // DONE
                             //      error handlers, // DONE
                             //      encryption handlers // DONE first server sends encryption request with public rsa key, then client sends new AES as well as own public key encrypted, server starts to encrypt data using AES sent by client
-                            //      compression handlers ->
                             //      possibly prometheus statistics handler
                             //      and more
                         }
@@ -192,7 +195,7 @@ public class Server implements IServer {
         }
 
         public ServerBuilder addClientVerificationHandler() {
-            this.additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(10, clientHolder));
+            this.additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(encryptionEnabled,10, clientHolder));
             return this;
         }
 

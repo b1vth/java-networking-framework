@@ -2,7 +2,6 @@ package me.bifu.server.netty.handler.tcp;
 
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.util.AttributeKey;
 import io.netty.util.concurrent.ScheduledFuture;
 import lombok.RequiredArgsConstructor;
 import me.bifu.common.connection.Connection;
@@ -10,12 +9,12 @@ import me.bifu.common.logger.LogManager;
 import me.bifu.common.netty.handler.CloneableHandler;
 import me.bifu.common.packet.Packet;
 import me.bifu.common.packet.impl.ClientVerificationResponsePacket;
+import me.bifu.common.packet.impl.ConnectionStateChangePacket;
 import me.bifu.server.Server;
 import me.bifu.server.client.ClientHolder;
-import me.bifu.server.event.PostClientCreationEvent;
+import me.bifu.server.event.PostClientVerificationEvent;
 import org.greenrobot.eventbus.EventBus;
 
-import java.util.UUID;
 import java.util.concurrent.TimeUnit;
 
 @RequiredArgsConstructor
@@ -23,16 +22,13 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
 
     private ScheduledFuture<?> timeoutFuture;
 
+    private final boolean shouldEncrypt;
     private final int timeoutSeconds;
     private final ClientHolder clientHolder;
 
     @Override
     public void handlerAdded(ChannelHandlerContext ctx) throws Exception {
         startTimeoutTimer(ctx);
-        if (ctx.channel().hasAttr(AttributeKey.valueOf("clientUniqueId")))
-            clientHolder.getData((UUID) ctx.channel().attr(AttributeKey.valueOf("clientUniqueId")).get()).ifPresent(connectedClient -> {
-                connectedClient.setConnectionState(Connection.ConnectionState.PRE_AUTH);
-            });
     }
 
     @Override
@@ -52,11 +48,18 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
             if (responsePacket.getResponse() == Server.getSERVER_VERSION().hashCode()) {
                 cancelTimeoutTimer();
                 LogManager.getLogger().info("Client verified successfully");
-                clientHolder.getData(responsePacket.getClientUniqueId()).ifPresent(connection -> {
-                    connection.setConnectionState(Connection.ConnectionState.AUTHENTICATED);
-
-                    if(EventBus.getDefault().hasSubscriberForEvent(PostClientCreationEvent.class)) EventBus.getDefault().post(new PostClientCreationEvent(connection));
+                clientHolder.getData(responsePacket.getClientUniqueId()).ifPresentOrElse(connection -> {
+                    if (!shouldEncrypt)
+                        connection.setConnectionState(Connection.ConnectionState.AUTHENTICATED);
+                    if (EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class))
+                        EventBus.getDefault().post(new PostClientVerificationEvent(connection, ctx.channel()));
+                }, () -> {
+                    EventBus.getDefault().post(new PostClientVerificationEvent(null, ctx.channel()));
                 });
+
+                if (!shouldEncrypt) {
+                    ctx.writeAndFlush(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
+                }
 
                 ctx.channel().pipeline().remove(this);
                 return;
@@ -66,7 +69,7 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
             }
         }
 
-        if(msg instanceof Packet) {
+        if (msg instanceof Packet) {
             ctx.close();
             return;
         }
@@ -92,7 +95,7 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
 
     @Override
     public CloneableHandler copy() {
-        return new ClientVerificationHandler(timeoutSeconds, clientHolder);
+        return new ClientVerificationHandler(shouldEncrypt, timeoutSeconds, clientHolder);
     }
 
     @Override

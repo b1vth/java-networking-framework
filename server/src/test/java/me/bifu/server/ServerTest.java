@@ -1,7 +1,6 @@
 package me.bifu.server;
 
 import lombok.Getter;
-import me.bifu.common.netty.handler.thread.ReceivingThread;
 import me.bifu.common.packet.impl.TestPacket;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
@@ -15,7 +14,7 @@ public class ServerTest {
 
     static AtomicInteger receivedTestPackets = new AtomicInteger(0);
 
-    private final static int PACKETS_TO_RECEIVE = 200000;
+    private final static int PACKETS_TO_RECEIVE = 200;
 
     public ServerTest() {
         EventBus.getDefault().register(this);
@@ -25,7 +24,9 @@ public class ServerTest {
                 .bossGroupThreadCount(1)
                 .workerGroupThreadCount(4)
                 .addClientCreationHandler()
-                .addClientVerificationHandler()
+                //.addClientVerificationHandler()
+                // TODO: Jezeli nie chce zeby verification handler byl wymagany przy enkrypcji musze dodac boolean kolejny... do creation handlera, ktory wywoluje odpowiedni event po stworzeniu klienta...
+
                 .addCallbackHandler()
                 .addEventHandler(true)
                 .encryptionEnabled(true)
@@ -36,11 +37,11 @@ public class ServerTest {
         final ServerTest serverTest = new ServerTest();
         serverTest.server.start();
 
-        while(true) {
-          //  System.out.println("Connected clients: %d".formatted(serverTest.getServer().getClientHolder().getData().size()));
-            Thread.sleep(1000);
-            System.out.println(receivedTestPackets.get());
-        }
+        //while(true) {
+           // System.out.println("Connected clients: %d".formatted(serverTest.getServer().getClientHolder().getData().size()));
+            //Thread.sleep(1000);
+            //System.out.println(receivedTestPackets.get());
+        //}
     }
 
     @Subscribe

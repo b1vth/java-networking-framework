@@ -8,7 +8,6 @@ import me.bifu.common.packet.impl.EncryptionResponsePacket;
 import org.greenrobot.eventbus.Subscribe;
 
 import javax.crypto.SecretKey;
-import java.util.Arrays;
 
 @RequiredArgsConstructor
 public class EncryptionRequestPacketListener {
