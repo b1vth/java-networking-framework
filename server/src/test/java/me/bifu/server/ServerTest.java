@@ -1,10 +1,15 @@
 package me.bifu.server;
 
+import com.sun.management.OperatingSystemMXBean;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.prometheus.PrometheusMeterRegistry;
 import lombok.Getter;
 import me.bifu.common.packet.impl.TestPacket;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
 
+import java.lang.management.ManagementFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ServerTest {
@@ -24,17 +29,23 @@ public class ServerTest {
                 .bossGroupThreadCount(1)
                 .workerGroupThreadCount(4)
                 .addClientCreationHandler()
-                //.addClientVerificationHandler()
-                // TODO: Jezeli nie chce zeby verification handler byl wymagany przy enkrypcji musze dodac boolean kolejny... do creation handlera, ktory wywoluje odpowiedni event po stworzeniu klienta...
-
+                .addClientVerificationHandler()
                 .addCallbackHandler()
                 .addEventHandler(true)
-                .encryptionEnabled(true)
+                .prometheusEnabled(true)
+                //.encryptionEnabled(true)
                 .build();
+    }
+
+    private void registerCustomPrometheusMetrics(PrometheusMeterRegistry prometheusRegistry) {
+        final OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+
+        Gauge.builder("system_total_memory", () -> osBean.getTotalPhysicalMemorySize() / (1024.0 * 1024 * 1024)).register(prometheusRegistry);
     }
 
     public static void main(String[] args) throws InterruptedException {
         final ServerTest serverTest = new ServerTest();
+        serverTest.registerCustomPrometheusMetrics(serverTest.server.getPrometheusRegistry());
         serverTest.server.start();
 
         //while(true) {

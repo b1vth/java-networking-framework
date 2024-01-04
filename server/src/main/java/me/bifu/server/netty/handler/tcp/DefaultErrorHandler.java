@@ -29,7 +29,8 @@ public class DefaultErrorHandler extends ChannelInboundHandlerAdapter implements
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         clientHolder.removeData(currentChannelClientUniqueId);
-        super.exceptionCaught(ctx, cause);
+        cause.printStackTrace();
+        //super.exceptionCaught(ctx, cause);
     }
 
     @Override

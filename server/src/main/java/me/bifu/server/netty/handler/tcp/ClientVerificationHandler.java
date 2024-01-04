@@ -54,7 +54,8 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
                     if (EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class))
                         EventBus.getDefault().post(new PostClientVerificationEvent(connection, ctx.channel()));
                 }, () -> {
-                    EventBus.getDefault().post(new PostClientVerificationEvent(null, ctx.channel()));
+                    if (EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class))
+                        EventBus.getDefault().post(new PostClientVerificationEvent(null, ctx.channel()));
                 });
 
                 if (!shouldEncrypt) {

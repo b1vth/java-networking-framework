@@ -10,6 +10,7 @@ import io.netty.channel.socket.nio.NioSocketChannel;
 import io.netty.util.concurrent.DefaultThreadFactory;
 import lombok.Builder;
 import lombok.Getter;
+import me.bifu.client.handler.DefaultErrorHandler;
 import me.bifu.client.listener.ConnectionStateChangePacketListener;
 import me.bifu.client.listener.EncryptionRequestPacketListener;
 import me.bifu.common.logger.LogManager;
@@ -56,12 +57,16 @@ public class Client implements IClient {
     private final List<Packet> packetsToSend = new ArrayList<>();
 
     @Builder
-    public Client(String ip, int port, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers) {
+    public Client(String ip, int port, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, boolean enableDefaultErrorHandler) {
         this.clientUniqueID = UUID.randomUUID();
         this.ip = ip;
         this.port = port;
         this.workerGroupThreadCount = workerGroupThreadCount;
         this.additionalTcpHandlers = additionalTcpHandlers;
+
+        if(enableDefaultErrorHandler) {
+            this.additionalTcpHandlers.put("errorHandler", new DefaultErrorHandler());
+        }
     }
 
     @Override
@@ -93,7 +98,6 @@ public class Client implements IClient {
         EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
 
         if (future.isSuccess()) {
-            //LogManager.getLogger().info("Connected to " + future.channel().remoteAddress());
             channel = future.channel();
             clientCompletableFuture.complete(true);
         } else {
@@ -169,9 +173,8 @@ public class Client implements IClient {
 
     @Override
     public void sendPacket(Packet packet) {
-        if(this.connectionState != ConnectionState.AUTHENTICATED && !packet.isSystemPacket()) {
+        if (this.connectionState != ConnectionState.AUTHENTICATED && !packet.isSystemPacket()) {
             this.packetsToSend.add(packet);
-            System.out.println("ConnectionState is not authenticated... adding to list " + packetsToSend.size());
             return;
         }
         packet.setClientUniqueId(getUniqueId());
@@ -191,9 +194,10 @@ public class Client implements IClient {
 
     @Override
     public void setConnectionState(ConnectionState connectionState) {
+        if (this.connectionState == connectionState) return;
         this.connectionState = connectionState;
-        if(this.connectionState == ConnectionState.AUTHENTICATED && !packetsToSend.isEmpty()) {
-            System.out.println("Connection authenticated sending " + packetsToSend.size() + " packets");
+        if (this.connectionState == ConnectionState.AUTHENTICATED && !packetsToSend.isEmpty()) {
+            LogManager.getLogger().info("Connection authenticated sending {} packets", packetsToSend.size());
             packetsToSend.forEach(this::sendPacket);
         }
     }
@@ -218,7 +222,7 @@ public class Client implements IClient {
         }
 
         public ClientBuilder addCallbackHandler() {
-            this.additionalTcpHandlers.put("callback-handler", new CallbackHandler());
+            this.additionalTcpHandlers.put("callbackHandler", new CallbackHandler());
             return this;
         }
 

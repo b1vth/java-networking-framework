@@ -2,6 +2,7 @@ package me.bifu.client.listener;
 
 import lombok.RequiredArgsConstructor;
 import me.bifu.common.connection.Connection;
+import me.bifu.common.logger.LogManager;
 import me.bifu.common.packet.impl.ConnectionStateChangePacket;
 import org.greenrobot.eventbus.Subscribe;
 
@@ -12,7 +13,7 @@ public class ConnectionStateChangePacketListener {
 
     @Subscribe
     public void onConnectionStateChange(final ConnectionStateChangePacket packet) {
-        System.out.println("Received connection state change packet " + packet.getNewConnectionState());
+        LogManager.getLogger().info("Received connection state change packet {}", packet.getNewConnectionState());
         this.connection.setConnectionState(packet.getNewConnectionState());
     }
 }

@@ -1,5 +1,16 @@
 package me.bifu.server;
 
+import com.sun.management.OperatingSystemMXBean;
+import io.micrometer.core.instrument.Clock;
+import io.micrometer.core.instrument.Counter;
+import io.micrometer.core.instrument.Gauge;
+import io.micrometer.core.instrument.binder.jvm.ClassLoaderMetrics;
+import io.micrometer.core.instrument.binder.jvm.JvmGcMetrics;
+import io.micrometer.core.instrument.binder.jvm.JvmMemoryMetrics;
+import io.micrometer.core.instrument.binder.jvm.JvmThreadMetrics;
+import io.micrometer.core.instrument.binder.system.ProcessorMetrics;
+import io.micrometer.prometheus.PrometheusConfig;
+import io.micrometer.prometheus.PrometheusMeterRegistry;
 import io.netty.bootstrap.ServerBootstrap;
 import io.netty.buffer.PooledByteBufAllocator;
 import io.netty.channel.*;
@@ -10,6 +21,8 @@ import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.prometheus.client.CollectorRegistry;
+import io.prometheus.client.hotspot.DefaultExports;
 import lombok.Builder;
 import lombok.Getter;
 import me.bifu.common.encryption.CryptManager;
@@ -25,6 +38,7 @@ import me.bifu.server.client.ClientHolder;
 import me.bifu.server.listener.EncryptionResponsePacketListener;
 import me.bifu.server.listener.PostClientVerificationEncryptionListener;
 import me.bifu.server.netty.handler.ProtocolDetectionHandler;
+import me.bifu.server.netty.handler.http.PrometheusHandler;
 import me.bifu.server.netty.handler.tcp.ClientCreationHandler;
 import me.bifu.server.netty.handler.tcp.ClientVerificationHandler;
 import org.greenrobot.eventbus.EventBus;
@@ -50,14 +64,20 @@ public class Server implements IServer {
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
 
+    @Getter
     private final LinkedHashMap<String, CloneableHandler> additionalTcpHandlers;
+
+    @Getter
     private final LinkedHashMap<String, CloneableHandler> additionalHttpHandlers;
+
+    @Getter
+    private final PrometheusMeterRegistry prometheusRegistry;
 
     @Getter
     private final ClientHolder clientHolder;
 
     @Builder
-    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled) {
+    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled, boolean prometheusEnabled) {
         this.ip = ip;
         this.port = port;
         this.bossGroupThreadCount = bossGroupThreadCount;
@@ -66,13 +86,24 @@ public class Server implements IServer {
         this.additionalHttpHandlers = additionalHttpHandlers;
         this.clientHolder = clientHolder;
 
-        if(encryptionEnabled) {
+        if (prometheusEnabled) {
+            prometheusRegistry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT, CollectorRegistry.defaultRegistry, Clock.SYSTEM);
+            initPrometheusMetrics();
+            this.additionalHttpHandlers.put("prometheusHandler", new PrometheusHandler(prometheusRegistry));
+        } else prometheusRegistry = null;
+
+        if (encryptionEnabled) {
             final KeyPair serverKeyPair = CryptManager.generateKeyPair();
             EventBus.getDefault().register(new PostClientVerificationEncryptionListener(serverKeyPair));
             EventBus.getDefault().register(new EncryptionResponsePacketListener(serverKeyPair, clientHolder));
-            if(additionalTcpHandlers.containsKey("clientVerification")) {
+            if (additionalTcpHandlers.containsKey("clientVerification")) {
                 additionalTcpHandlers.remove("clientVerification");
                 additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(true, 10, clientHolder));
+            }
+
+            if (additionalTcpHandlers.containsKey("clientCreation")) {
+                additionalTcpHandlers.remove("clientCreation");
+                additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, true));
             }
         }
     }
@@ -96,20 +127,7 @@ public class Server implements IServer {
                         protected void initChannel(Channel channel) throws Exception {
                             channel.config().setOption(ChannelOption.IP_TOS, 0x18);
                             channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
-
                             channel.pipeline().addLast("protocolVerification", new ProtocolDetectionHandler(sortedTcpHandlers, sortedHttpHandlers));
-
-                            // TODO: Create default channel initializer,
-                            //      add protocol verification, DONE
-                            //      client verification, DONE
-                            //      packet encoders, DONE
-                            //      packet decoders, DONE
-                            //      callback handlers, // DONE
-                            //      event handlers, // DONE
-                            //      error handlers, // DONE
-                            //      encryption handlers // DONE first server sends encryption request with public rsa key, then client sends new AES as well as own public key encrypted, server starts to encrypt data using AES sent by client
-                            //      possibly prometheus statistics handler
-                            //      and more
                         }
                     })
                     .childOption(ChannelOption.TCP_NODELAY, true)
@@ -154,7 +172,19 @@ public class Server implements IServer {
 
     @Override
     public void broadcastPacket(Packet packet) {
-        // TODO: Client manager and a way to broadcast packet to all clients
+        if (clientHolder != null) {
+            clientHolder.getData().values().forEach(connection -> connection.sendPacket(packet));
+        }
+    }
+
+    private void initPrometheusMetrics() {
+        DefaultExports.initialize();
+        new ProcessorMetrics().bindTo(prometheusRegistry);
+        new ClassLoaderMetrics().bindTo(prometheusRegistry);
+        new JvmMemoryMetrics().bindTo(prometheusRegistry);
+        new JvmGcMetrics().bindTo(prometheusRegistry);
+        new ProcessorMetrics().bindTo(prometheusRegistry);
+        new JvmThreadMetrics().bindTo(prometheusRegistry);
     }
 
     private static LinkedHashMap<String, ChannelHandler> sortHandlers(Map<String, CloneableHandler> toSort) {
@@ -195,7 +225,7 @@ public class Server implements IServer {
         }
 
         public ServerBuilder addClientVerificationHandler() {
-            this.additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(encryptionEnabled,10, clientHolder));
+            this.additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(encryptionEnabled, 10, clientHolder));
             return this;
         }
 
@@ -205,7 +235,7 @@ public class Server implements IServer {
         }
 
         public ServerBuilder addClientCreationHandler() {
-            this.additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder));
+            this.additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, encryptionEnabled));
             return this;
         }
 

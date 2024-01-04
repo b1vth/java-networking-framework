@@ -27,6 +27,7 @@ public class ClientTest {
                 .workerGroupThreadCount(4)
                 .addCallbackHandler()
                 .addEventHandler(false)
+                .enableDefaultErrorHandler(true)
                 .build();
     }
 
