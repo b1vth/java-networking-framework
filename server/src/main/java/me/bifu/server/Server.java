@@ -103,7 +103,7 @@ public class Server implements IServer {
 
             if (additionalTcpHandlers.containsKey("clientCreation")) {
                 additionalTcpHandlers.remove("clientCreation");
-                additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, true));
+                additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, true, this.additionalTcpHandlers.containsKey("clientVerification")));
             }
         }
     }
@@ -114,7 +114,6 @@ public class Server implements IServer {
         this.workerGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(workerGroupThreadCount) : new NioEventLoopGroup(workerGroupThreadCount);
 
         final LinkedHashMap<String, ChannelHandler> sortedTcpHandlers = prepareTcpHandlers();
-        final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = prepareHttpHandlers();
 
         try {
             LogManager.getLogger().info("Initializing netty socket channel");
@@ -127,6 +126,8 @@ public class Server implements IServer {
                         protected void initChannel(Channel channel) throws Exception {
                             channel.config().setOption(ChannelOption.IP_TOS, 0x18);
                             channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
+                            final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = prepareHttpHandlers();
+
                             channel.pipeline().addLast("protocolVerification", new ProtocolDetectionHandler(sortedTcpHandlers, sortedHttpHandlers));
                         }
                     })
@@ -235,7 +236,7 @@ public class Server implements IServer {
         }
 
         public ServerBuilder addClientCreationHandler() {
-            this.additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, encryptionEnabled));
+            this.additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, encryptionEnabled, this.additionalTcpHandlers.containsKey("clientVerification")));
             return this;
         }
 

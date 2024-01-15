@@ -37,10 +37,6 @@ public class EncryptionResponsePacket extends Packet {
             throw new RuntimeException("Secret key received from server is null!");
         }
 
-        // System.out.println("1: " + Arrays.toString(secretKeyEncrypted));
-        // System.out.println("2: " + Arrays.toString(privateKey.getEncoded()) + privateKey.getAlgorithm());
-        // System.out.println("3: " + Arrays.toString(CryptManager.decryptData(privateKey, this.secretKeyEncrypted)));
-        // return new SecretKeySpec(this.secretKeyEncrypted, "AES");
         return new SecretKeySpec(CryptManager.decryptData(privateKey, this.secretKeyEncrypted), "AES");
     }
 }

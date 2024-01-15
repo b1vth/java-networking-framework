@@ -25,9 +25,7 @@ public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter imple
                     httpHandlers.forEach((handlerName, handler) -> {
                         ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
                     });
-                ctx.pipeline().forEach(stringChannelHandlerEntry -> {
-                    System.out.println(stringChannelHandlerEntry.getKey());
-                });
+
             } else {
                 tcpHandlers.forEach((handlerName, handler) -> {
                     ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));

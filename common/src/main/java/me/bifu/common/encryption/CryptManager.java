@@ -51,7 +51,7 @@ public class CryptManager {
     public static SecretKey generateAESSharedKey() {
         try {
             KeyGenerator keygenerator = KeyGenerator.getInstance("AES");
-            keygenerator.init(128);
+            keygenerator.init(256);
             return keygenerator.generateKey();
         } catch (NoSuchAlgorithmException exception) {
             throw new RuntimeException(exception);

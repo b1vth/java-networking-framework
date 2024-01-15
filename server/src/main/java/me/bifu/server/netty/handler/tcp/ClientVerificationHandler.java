@@ -45,7 +45,7 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
         if (msg instanceof ClientVerificationResponsePacket responsePacket) {
-            if (responsePacket.getResponse() == Server.getSERVER_VERSION().hashCode()) {
+            if (validateVersion(responsePacket)) {
                 cancelTimeoutTimer();
                 LogManager.getLogger().info("Client verified successfully");
                 clientHolder.getData(responsePacket.getClientUniqueId()).ifPresentOrElse(connection -> {
@@ -58,9 +58,9 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
                         EventBus.getDefault().post(new PostClientVerificationEvent(null, ctx.channel()));
                 });
 
-                if (!shouldEncrypt) {
+                if (!shouldEncrypt)
                     ctx.writeAndFlush(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
-                }
+
 
                 ctx.channel().pipeline().remove(this);
                 return;
@@ -81,6 +81,10 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         cancelTimeoutTimer();
         ctx.close();
+    }
+
+    private boolean validateVersion(ClientVerificationResponsePacket responsePacket) {
+        return responsePacket.getResponse() == Server.getSERVER_VERSION().hashCode();
     }
 
     private void startTimeoutTimer(ChannelHandlerContext ctx) {

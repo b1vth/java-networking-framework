@@ -19,15 +19,9 @@ public class EncryptionResponsePacketListener {
     @Subscribe
     @SneakyThrows
     public void onEncryptionResponse(final EncryptionResponsePacket packet) {
-        System.out.println("Received encryption response packet!");
         clientHolder.getData(packet.getClientUniqueId()).ifPresent(connection -> {
             connection.enableEncryption(packet.getSecretKeyFromEncryptedByteArray(serverKeyPair.getPrivate()));
-            try {
-                Thread.sleep(2000);
-                connection.sendPacket(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
-            } catch (InterruptedException e) {
-                throw new RuntimeException(e);
-            }
+            connection.sendPacket(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
         });
     }
 }

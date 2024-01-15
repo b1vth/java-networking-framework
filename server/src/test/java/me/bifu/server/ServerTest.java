@@ -33,7 +33,7 @@ public class ServerTest {
                 .addCallbackHandler()
                 .addEventHandler(true)
                 .prometheusEnabled(true)
-                //.encryptionEnabled(true)
+                .encryptionEnabled(true)
                 .build();
     }
 

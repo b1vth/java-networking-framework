@@ -67,6 +67,9 @@ public class Client implements IClient {
         if(enableDefaultErrorHandler) {
             this.additionalTcpHandlers.put("errorHandler", new DefaultErrorHandler());
         }
+
+        EventBus.getDefault().register(new ConnectionStateChangePacketListener(this));
+        EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
     }
 
     @Override
@@ -88,14 +91,11 @@ public class Client implements IClient {
                         channel.pipeline().addLast("packetDecoder", new PacketDecoder());
                         channel.pipeline().addLast("packetEncoder", new PacketEncoder());
                         sortHandlers(additionalTcpHandlers).forEach((key, value) -> {
-                            channel.pipeline().addLast(key, value);
+                            channel.pipeline().addLast(key, value instanceof CloneableHandler ? ((CloneableHandler) value).copy() : value);
                         });
                     }
                 }).option(ChannelOption.SO_KEEPALIVE, true)
                 .connect(ip, port).syncUninterruptibly();
-
-        EventBus.getDefault().register(new ConnectionStateChangePacketListener(this));
-        EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
 
         if (future.isSuccess()) {
             channel = future.channel();
@@ -131,7 +131,7 @@ public class Client implements IClient {
                         channel.pipeline().addLast("packetDecoder", new PacketDecoder());
                         channel.pipeline().addLast("packetEncoder", new PacketEncoder());
                         sortHandlers(additionalTcpHandlers).forEach((key, value) -> {
-                            channel.pipeline().addLast(key, value);
+                            channel.pipeline().addLast(key, value instanceof CloneableHandler ? ((CloneableHandler) value).copy() : value);
                         });
                     }
                 }).option(ChannelOption.SO_KEEPALIVE, true)

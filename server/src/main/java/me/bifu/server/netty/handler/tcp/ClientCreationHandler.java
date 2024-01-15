@@ -19,6 +19,7 @@ public class ClientCreationHandler extends ChannelInboundHandlerAdapter implemen
 
     private final ClientHolder clientHolder;
     private final boolean shouldEncrypt;
+    private final boolean verificationEnabled;
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
@@ -28,11 +29,10 @@ public class ClientCreationHandler extends ChannelInboundHandlerAdapter implemen
             clientHolder.addData(packet.getClientUniqueId(), client);
             LogManager.getLogger().info("Created client with UUID {%s}".formatted(packet.getClientUniqueId().toString()));
             if(EventBus.getDefault().hasSubscriberForEvent(PostClientCreationEvent.class)) EventBus.getDefault().post(new PostClientCreationEvent(client));
-            if(shouldEncrypt && EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class)) EventBus.getDefault().post(new PostClientVerificationEvent(client, null));
+            if(shouldEncrypt && !verificationEnabled && EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class)) EventBus.getDefault().post(new PostClientVerificationEvent(client, ctx.channel()));
 
             if(!shouldEncrypt)
                 ctx.writeAndFlush(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
-
 
             super.channelRead(ctx, msg);
 
@@ -43,7 +43,7 @@ public class ClientCreationHandler extends ChannelInboundHandlerAdapter implemen
 
     @Override
     public CloneableHandler copy() {
-        return new ClientCreationHandler(clientHolder, shouldEncrypt);
+        return new ClientCreationHandler(clientHolder, shouldEncrypt, verificationEnabled);
     }
 
     @Override
