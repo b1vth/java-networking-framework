@@ -58,8 +58,8 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
                         EventBus.getDefault().post(new PostClientVerificationEvent(null, ctx.channel()));
                 });
 
-                if (!shouldEncrypt)
-                    ctx.writeAndFlush(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
+                //if (!shouldEncrypt)
+                //    ctx.writeAndFlush(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
 
 
                 ctx.channel().pipeline().remove(this);

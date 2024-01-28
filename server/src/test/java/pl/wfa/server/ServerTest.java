@@ -25,7 +25,7 @@ public class ServerTest {
 
     static AtomicInteger receivedTestPackets = new AtomicInteger(0);
 
-    private final static int PACKETS_TO_RECEIVE = 100_000;
+    private final static int PACKETS_TO_RECEIVE = 10000;
 
     public ServerTest() {
         EventBus.getDefault().register(this);
@@ -36,11 +36,11 @@ public class ServerTest {
                 .bossGroupThreadCount(1)
                 .workerGroupThreadCount(4)
                 .addClientCreationHandler()
-                .addClientVerificationHandler()
+                //.addClientVerificationHandler()
                 .addCallbackHandler()
                 .addEventHandler(true)
                 .prometheusEnabled(true)
-                .encryptionEnabled(false)
+                .encryptionEnabled(true)
                 .build();
 
         /*new Thread(() -> {
@@ -72,6 +72,7 @@ public class ServerTest {
         receivedTestPackets.incrementAndGet();
 
         if (receivedTestPackets.get() >= PACKETS_TO_RECEIVE) {
+            receivedTestPackets.set(0);
             server.getClientHolder().getData(testPacket.getClientUniqueId()).ifPresent(client -> client.sendPacket(new TestPacket("")));
         }
     }

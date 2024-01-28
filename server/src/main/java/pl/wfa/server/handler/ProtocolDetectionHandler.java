@@ -29,7 +29,6 @@ public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter imple
                         ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
                     });
             } else {
-                System.out.println("TCP");
                 tcpHandlers.forEach((handlerName, handler) -> {
                     ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
                 });
