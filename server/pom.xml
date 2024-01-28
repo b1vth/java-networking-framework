@@ -4,8 +4,8 @@
          xsi:schemaLocation="http://maven.apache.org/POM/4.0.0 http://maven.apache.org/xsd/maven-4.0.0.xsd">
     <modelVersion>4.0.0</modelVersion>
     <parent>
-        <groupId>me.bifu</groupId>
-        <artifactId>inzynierka</artifactId>
+        <groupId>pl.wfa</groupId>
+        <artifactId>praca-inzynierka</artifactId>
         <version>1.0-SNAPSHOT</version>
     </parent>
 
@@ -19,15 +19,10 @@
 
     <dependencies>
         <dependency>
-            <groupId>me.bifu</groupId>
+            <groupId>pl.wfa</groupId>
             <artifactId>common</artifactId>
             <version>1.0-SNAPSHOT</version>
             <scope>compile</scope>
-        </dependency>
-        <dependency>
-            <groupId>ch.qos.logback</groupId>
-            <artifactId>logback-classic</artifactId>
-            <version>${logback.version}</version>
         </dependency>
 
         <!-- Prometheus -->
