@@ -45,7 +45,6 @@
             <groupId>org.greenrobot</groupId>
             <artifactId>eventbus-java</artifactId>
             <version>${eventbus.version}</version>
-            <scope>provided</scope>
         </dependency>
     </dependencies>
 </project>

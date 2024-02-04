@@ -1,7 +1,6 @@
 package pl.wfa.server.handler.tcp;
 
-import io.netty.channel.ChannelHandlerContext;
-import io.netty.channel.ChannelInboundHandlerAdapter;
+import io.netty.channel.*;
 import io.netty.util.concurrent.ScheduledFuture;
 import lombok.RequiredArgsConstructor;
 import pl.wfa.common.connection.Connection;
@@ -10,6 +9,8 @@ import pl.wfa.common.netty.handler.CloneableHandler;
 import pl.wfa.common.packet.Packet;
 import pl.wfa.common.packet.impl.ClientVerificationResponsePacket;
 import pl.wfa.common.packet.impl.ConnectionStateChangePacket;
+import pl.wfa.common.packet.impl.DisconnectPacket;
+import pl.wfa.common.packet.impl.PrepareTCPChannelPacket;
 import pl.wfa.server.Server;
 import pl.wfa.server.client.ClientHolder;
 import pl.wfa.server.event.PostClientVerificationEvent;
@@ -32,11 +33,6 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
     }
 
     @Override
-    public void channelActive(ChannelHandlerContext ctx) throws Exception {
-        super.channelActive(ctx);
-    }
-
-    @Override
     public void channelInactive(ChannelHandlerContext ctx) throws Exception {
         cancelTimeoutTimer();
         super.channelInactive(ctx);
@@ -44,10 +40,11 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
 
     @Override
     public void channelRead(ChannelHandlerContext ctx, Object msg) throws Exception {
+        if (msg instanceof PrepareTCPChannelPacket) return;
         if (msg instanceof ClientVerificationResponsePacket responsePacket) {
             if (validateVersion(responsePacket)) {
                 cancelTimeoutTimer();
-                LogManager.getLogger().info("Client verified successfully");
+                LogManager.getLogger().debug("Client {} verified successfully", responsePacket.getClientUniqueId());
                 clientHolder.getData(responsePacket.getClientUniqueId()).ifPresentOrElse(connection -> {
                     if (!shouldEncrypt)
                         connection.setConnectionState(Connection.ConnectionState.AUTHENTICATED);
@@ -57,21 +54,16 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
                     if (EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class))
                         EventBus.getDefault().post(new PostClientVerificationEvent(null, ctx.channel()));
                 });
-
-                //if (!shouldEncrypt)
-                //    ctx.writeAndFlush(new ConnectionStateChangePacket(Connection.ConnectionState.AUTHENTICATED));
-
-
                 ctx.channel().pipeline().remove(this);
                 return;
             } else {
                 LogManager.getLogger().warn("Client sent wrong verification code!");
-                ctx.close();
+                sendDisconnectPacket(ctx, DisconnectPacket.Reason.WRONG_VERIFICATION_CODE);
             }
         }
 
         if (msg instanceof Packet) {
-            ctx.close();
+            sendDisconnectPacket(ctx, DisconnectPacket.Reason.WRONG_PACKET);
             return;
         }
         super.channelRead(ctx, msg);
@@ -80,7 +72,7 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
     @Override
     public void exceptionCaught(ChannelHandlerContext ctx, Throwable cause) throws Exception {
         cancelTimeoutTimer();
-        ctx.close();
+        sendDisconnectPacket(ctx, DisconnectPacket.Reason.EXCEPTION);
     }
 
     private boolean validateVersion(ClientVerificationResponsePacket responsePacket) {
@@ -89,7 +81,7 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
 
     private void startTimeoutTimer(ChannelHandlerContext ctx) {
         timeoutFuture = ctx.executor().schedule(() -> {
-            ctx.close();
+            sendDisconnectPacket(ctx, DisconnectPacket.Reason.AUTHENTICATION_TIMEOUT);
         }, timeoutSeconds, TimeUnit.SECONDS);
     }
 
@@ -105,6 +97,10 @@ public class ClientVerificationHandler extends ChannelInboundHandlerAdapter impl
 
     @Override
     public int getPriority() {
-        return 2;
+        return 5;
+    }
+
+    private void sendDisconnectPacket(ChannelHandlerContext ctx, DisconnectPacket.Reason reason) {
+        ctx.writeAndFlush(new DisconnectPacket(reason)).addListener((ChannelFutureListener) channelFuture -> channelFuture.channel().close());
     }
 }

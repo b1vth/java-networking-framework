@@ -18,12 +18,13 @@ public class PacketManager {
     }
 
     static {
-        registerPacket(ClientVerificationRequestPacket.class);
+        registerPacket(PrepareTCPChannelPacket.class);
         registerPacket(ClientVerificationResponsePacket.class);
         registerPacket(EncryptionRequestPacket.class);
         registerPacket(EncryptionResponsePacket.class);
         registerPacket(ConnectionStateChangePacket.class);
-        registerPacket(TestPacket.class);
+        registerPacket(DisconnectPacket.class);
+        registerPacket(ExamplePacket.class);
     }
 
     public static Packet getPacket(int id) {

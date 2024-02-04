@@ -12,6 +12,7 @@ import lombok.Builder;
 import lombok.Getter;
 import pl.wfa.client.handler.DefaultErrorHandler;
 import pl.wfa.client.listener.ConnectionStateChangePacketListener;
+import pl.wfa.client.listener.DisconnectPacketListener;
 import pl.wfa.client.listener.EncryptionRequestPacketListener;
 import pl.wfa.common.logger.LogManager;
 import pl.wfa.common.netty.handler.CloneableHandler;
@@ -24,6 +25,8 @@ import pl.wfa.common.netty.handler.encryption.EncryptionHandler;
 import pl.wfa.common.netty.handler.event.EventHandler;
 import pl.wfa.common.packet.Packet;
 import org.greenrobot.eventbus.EventBus;
+import pl.wfa.common.packet.impl.DisconnectPacket;
+import pl.wfa.common.packet.impl.PrepareTCPChannelPacket;
 
 import javax.crypto.SecretKey;
 import java.io.IOException;
@@ -48,10 +51,6 @@ public class Client implements IClient {
 
     @Getter
     private Channel channel;
-
-    private EventLoopGroup bossGroup;
-    private EventLoopGroup workerGroup;
-
     private final LinkedHashMap<String, CloneableHandler> additionalTcpHandlers;
 
     private final List<Packet> packetsToSend = new ArrayList<>();
@@ -70,6 +69,7 @@ public class Client implements IClient {
 
         EventBus.getDefault().register(new ConnectionStateChangePacketListener(this));
         EventBus.getDefault().register(new EncryptionRequestPacketListener(this));
+        EventBus.getDefault().register(new DisconnectPacketListener(this));
     }
 
     @Override
@@ -78,7 +78,7 @@ public class Client implements IClient {
 
         final CompletableFuture<Boolean> clientCompletableFuture = new CompletableFuture<>();
 
-        ThreadFactory workerFactory = new DefaultThreadFactory("hermes-worker", true);
+        ThreadFactory workerFactory = new DefaultThreadFactory("hermes-worker", false);
 
         final EventLoopGroup workerGroup = epoolAvailable ? new EpollEventLoopGroup((workerGroupThreadCount), workerFactory) : new NioEventLoopGroup(workerGroupThreadCount, workerFactory);
 
@@ -99,6 +99,7 @@ public class Client implements IClient {
 
         if (future.isSuccess()) {
             channel = future.channel();
+            sendPacket(new PrepareTCPChannelPacket());
             clientCompletableFuture.complete(true);
         } else {
             LogManager.getLogger().error(String.format("Encountered exception when connecting to server: {%s}", future.cause().getMessage()));
@@ -139,6 +140,7 @@ public class Client implements IClient {
 
         if (future.isSuccess()) {
             channel = future.channel();
+            sendPacket(new PrepareTCPChannelPacket());
             clientCompletableFuture.complete(true);
         } else {
             LogManager.getLogger().error(String.format("Encountered exception when connecting to server: {%s}", future.cause().getMessage()));
@@ -197,7 +199,7 @@ public class Client implements IClient {
         if (this.connectionState == connectionState) return;
         this.connectionState = connectionState;
         if (this.connectionState == ConnectionState.AUTHENTICATED && !packetsToSend.isEmpty()) {
-            LogManager.getLogger().info("Connection authenticated sending {} packets", packetsToSend.size());
+            //LogManager.getLogger().info("Connection authenticated sending {} packets", packetsToSend.size());
             packetsToSend.forEach(this::sendPacket);
         }
     }
@@ -214,6 +216,9 @@ public class Client implements IClient {
     }
 
     public static class ClientBuilder {
+
+        private int bossGroupThreadCount = 1;
+        private int workerGroupThreadCount = 4;
         private LinkedHashMap<String, CloneableHandler> additionalTcpHandlers = new LinkedHashMap<>();
 
         public ClientBuilder addAdditionalTcpHandler(String name, CloneableHandler handler) {

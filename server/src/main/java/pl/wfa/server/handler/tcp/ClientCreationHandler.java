@@ -27,7 +27,7 @@ public class ClientCreationHandler extends ChannelInboundHandlerAdapter implemen
         if (msg instanceof Packet packet) {
             final ConnectedClient client = new ConnectedClient(packet.getClientUniqueId(), ctx.channel());
             clientHolder.addData(packet.getClientUniqueId(), client);
-            LogManager.getLogger().info("Created client with UUID {%s}".formatted(packet.getClientUniqueId().toString()));
+            LogManager.getLogger().debug("Created client with UUID {}", packet.getClientUniqueId());
             if(EventBus.getDefault().hasSubscriberForEvent(PostClientCreationEvent.class)) EventBus.getDefault().post(new PostClientCreationEvent(client));
             if(shouldEncrypt && !verificationEnabled && EventBus.getDefault().hasSubscriberForEvent(PostClientVerificationEvent.class)) EventBus.getDefault().post(new PostClientVerificationEvent(client, ctx.channel()));
 
@@ -36,7 +36,6 @@ public class ClientCreationHandler extends ChannelInboundHandlerAdapter implemen
 
             super.channelRead(ctx, msg);
 
-            ctx.pipeline().addAfter("clientCreation", "defaultErrorHandler", new DefaultErrorHandler(packet.getClientUniqueId(), clientHolder));
             ctx.pipeline().remove(this);
         }
     }

@@ -41,7 +41,7 @@ public abstract class Packet {
         }
     }
 
-    public void preRead(final ByteBuf byteBuf) throws PacketNotFullyReadException {
+    public void preRead(final ByteBuf byteBuf) {
         final boolean withClientId = byteBuf.readBoolean();
 
         final UUID clientUUID;

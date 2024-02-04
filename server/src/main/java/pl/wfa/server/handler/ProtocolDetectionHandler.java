@@ -6,8 +6,12 @@ import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
 import io.netty.handler.codec.http.HttpMethod;
 import lombok.RequiredArgsConstructor;
+import pl.wfa.common.logger.LogManager;
 import pl.wfa.common.netty.handler.CloneableHandler;
+import pl.wfa.common.packet.Packet;
 import pl.wfa.common.packet.PacketManager;
+import pl.wfa.server.client.ClientHolder;
+import pl.wfa.server.handler.tcp.DefaultErrorHandler;
 
 import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
@@ -17,6 +21,8 @@ import java.util.LinkedHashMap;
 @RequiredArgsConstructor
 public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter implements CloneableHandler {
 
+    private final ClientHolder clientHolder;
+    private final boolean defaultErrorHandlerEnabled;
     private final LinkedHashMap<String, ChannelHandler> tcpHandlers;
     private final LinkedHashMap<String, ChannelHandler> httpHandlers;
 
@@ -25,13 +31,20 @@ public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter imple
         if (msg instanceof ByteBuf buffer) {
             if (isHttpTraffic(buffer)) {
                 if (httpHandlers != null)
-                    httpHandlers.forEach((handlerName, handler) -> {
+                    synchronized (httpHandlers) {
+                        httpHandlers.forEach((handlerName, handler) -> {
+                            ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
+                        });
+                }
+            } else {
+                synchronized (tcpHandlers) {
+                    tcpHandlers.forEach((handlerName, handler) -> {
                         ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
                     });
-            } else {
-                tcpHandlers.forEach((handlerName, handler) -> {
-                    ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
-                });
+                    if(this.defaultErrorHandlerEnabled) {
+
+                    }
+                }
             }
             ctx.pipeline().remove(this);
             ctx.fireChannelRead(msg);
@@ -52,7 +65,7 @@ public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter imple
 
     @Override
     public CloneableHandler copy() {
-        return new ProtocolDetectionHandler(tcpHandlers, httpHandlers);
+        return new ProtocolDetectionHandler(clientHolder, defaultErrorHandlerEnabled, tcpHandlers, httpHandlers);
     }
 
     @Override

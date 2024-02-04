@@ -37,7 +37,7 @@ public class CallbackCreator<T extends Packet> {
         return completableFuture.orTimeout(timeoutSeconds, TimeUnit.SECONDS);
     }
 
-    public void sendAndPush() {
+    private void sendAndPush() {
         ClientAdapter.getCallbackCatcher().push(packet.getCallbackUniqueId(),this);
         connection.sendPacket(packet);
     }

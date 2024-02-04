@@ -14,6 +14,11 @@ public class ClientVerificationResponsePacket extends Packet {
         this.response = response;
     }
 
+    public ClientVerificationResponsePacket(String version) {
+        this.systemPacket = true;
+        this.response = version.hashCode();
+    }
+
     public ClientVerificationResponsePacket() {
         super.systemPacket = true;
     }

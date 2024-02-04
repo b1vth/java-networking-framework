@@ -9,7 +9,7 @@ import pl.wfa.common.packet.Packet;
 @AllArgsConstructor
 @NoArgsConstructor
 @Getter
-public class TestPacket extends Packet {
+public class ExamplePacket extends Packet {
 
     private String data;
 

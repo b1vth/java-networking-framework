@@ -21,7 +21,6 @@ public class ReceivingThread extends Thread {
                 } catch (InterruptedException e) {
                     throw new RuntimeException(e);
                 }
-                //for (int i = 0; i < packetsToHandle.size(); i++) {
                 while (!packetsToHandle.isEmpty()) {
                     final Packet packet = packetsToHandle.poll();
                     if (EventBus.getDefault().hasSubscriberForEvent(packet.getClass()))

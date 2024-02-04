@@ -12,7 +12,7 @@
             <AppenderRef ref="STDOUT"/>
         </Logger>
 
-        <Root level="debug">
+        <Root level="info">
             <AppenderRef ref="STDOUT"/>
         </Root>
     </Loggers>

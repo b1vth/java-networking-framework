@@ -15,7 +15,7 @@ public class EventHandler extends ChannelInboundHandlerAdapter implements Clonea
 
     public EventHandler(boolean separateThreadRead) {
         this.separateThreadRead = separateThreadRead;
-        if (separateThreadRead) {
+        if (separateThreadRead && receivingThread == null) {
             receivingThread = new ReceivingThread();
             receivingThread.start();
         }
@@ -46,6 +46,6 @@ public class EventHandler extends ChannelInboundHandlerAdapter implements Clonea
 
     @Override
     public int getPriority() {
-        return 4;
+        return 15;
     }
 }

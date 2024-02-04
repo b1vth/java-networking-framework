@@ -34,12 +34,11 @@ import pl.wfa.common.packet.Packet;
 import pl.wfa.server.client.ClientHolder;
 import pl.wfa.server.event.ServerInitializedEvent;
 import pl.wfa.server.event.ServerPreInitializeEvent;
+import pl.wfa.server.handler.tcp.*;
 import pl.wfa.server.listener.EncryptionResponsePacketListener;
 import pl.wfa.server.listener.PostClientVerificationEncryptionListener;
 import pl.wfa.server.handler.ProtocolDetectionHandler;
 import pl.wfa.server.handler.http.PrometheusHandler;
-import pl.wfa.server.handler.tcp.ClientCreationHandler;
-import pl.wfa.server.handler.tcp.ClientVerificationHandler;
 import org.greenrobot.eventbus.EventBus;
 
 import java.io.IOException;
@@ -72,8 +71,10 @@ public class Server implements IServer {
     @Getter
     private final ClientHolder clientHolder;
 
+    private final boolean defaultErrorHandlerEnabled;
+
     @Builder
-    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled, boolean prometheusEnabled) {
+    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled, boolean prometheusEnabled, boolean defaultErrorHandlerEnabled) {
         this.ip = ip;
         this.port = port;
         this.bossGroupThreadCount = bossGroupThreadCount;
@@ -81,6 +82,7 @@ public class Server implements IServer {
         this.additionalTcpHandlers = additionalTcpHandlers;
         this.additionalHttpHandlers = additionalHttpHandlers;
         this.clientHolder = clientHolder;
+        this.defaultErrorHandlerEnabled = defaultErrorHandlerEnabled;
 
         if (prometheusEnabled) {
             prometheusRegistry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT, CollectorRegistry.defaultRegistry, Clock.SYSTEM);
@@ -102,6 +104,10 @@ public class Server implements IServer {
                 additionalTcpHandlers.put("clientCreation", new ClientCreationHandler(clientHolder, true, this.additionalTcpHandlers.containsKey("clientVerification")));
             }
         }
+
+        if(defaultErrorHandlerEnabled) {
+            additionalTcpHandlers.put("default-error-handler", new DefaultErrorHandler(this.clientHolder));
+        }
     }
 
     @Override
@@ -115,7 +121,6 @@ public class Server implements IServer {
         this.bossGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(bossGroupThreadCount) : new NioEventLoopGroup(bossGroupThreadCount);
         this.workerGroup = Epoll.isAvailable() ? new EpollEventLoopGroup(workerGroupThreadCount) : new NioEventLoopGroup(workerGroupThreadCount);
 
-        final LinkedHashMap<String, ChannelHandler> sortedTcpHandlers = prepareTcpHandlers();
 
         try {
             LogManager.getLogger().info("Initializing netty socket channel");
@@ -131,7 +136,8 @@ public class Server implements IServer {
                             channel.config().setOption(ChannelOption.IP_TOS, 0x18);
                             channel.config().setAllocator(PooledByteBufAllocator.DEFAULT);
                             final LinkedHashMap<String, ChannelHandler> sortedHttpHandlers = prepareHttpHandlers();
-                            channel.pipeline().addLast("protocolVerification", new ProtocolDetectionHandler(sortedTcpHandlers, sortedHttpHandlers));
+                            final LinkedHashMap<String, ChannelHandler> sortedTcpHandlers = prepareTcpHandlers();
+                            channel.pipeline().addLast("protocolVerification", new ProtocolDetectionHandler(clientHolder, defaultErrorHandlerEnabled, sortedTcpHandlers, sortedHttpHandlers));
                         }
                     })
                     .childOption(ChannelOption.TCP_NODELAY, true)
@@ -139,12 +145,20 @@ public class Server implements IServer {
 
             this.future = serverBootstrap.bind(serverPreInitializeEvent.getIp(), serverPreInitializeEvent.getPort()).syncUninterruptibly();
             if (future.isSuccess()) {
+
                 if (EventBus.getDefault().hasSubscriberForEvent(ServerInitializedEvent.class))
                     EventBus.getDefault().post(new ServerInitializedEvent(this));
+
                 LogManager.getLogger().info("Server started on " + serverPreInitializeEvent.getIp() + ":" + serverPreInitializeEvent.getPort());
-            } else LogManager.getLogger().error(future.cause().getMessage());
+
+            } else {
+                LogManager.getLogger().error(future.cause().getMessage());
+                System.exit(1);
+            }
+
         } catch (Exception e) {
             LogManager.getLogger().error("Encountered exception when initializing netty socket channel: {%s}".formatted(e.getMessage()));
+            System.exit(1);
         }
     }
 
@@ -155,8 +169,11 @@ public class Server implements IServer {
         newTcpMap.put("packetLengthHandler", new PacketLengthHandler());
         newTcpMap.put("packetDecoder", new PacketDecoder());
         newTcpMap.put("packetEncoder", new PacketEncoder());
+        newTcpMap.put("disconnectHandler", new ClientDisconnectHandler(clientHolder));
 
         newTcpMap.putAll(sortedTcpHandlers);
+
+        newTcpMap.put("defaultSimpleChannelInboundHandler", new DefaultSimpleChannelInboundHandler());
         return newTcpMap;
     }
 
@@ -216,6 +233,9 @@ public class Server implements IServer {
     }
 
     public static class ServerBuilder {
+
+        private int bossGroupThreadCount = 1;
+        private int workerGroupThreadCount = 4;
         private LinkedHashMap<String, CloneableHandler> additionalTcpHandlers = new LinkedHashMap<>();
         private LinkedHashMap<String, CloneableHandler> additionalHttpHandlers = new LinkedHashMap<>();
 
@@ -228,6 +248,11 @@ public class Server implements IServer {
 
         public ServerBuilder addAdditionalHttpHandler(String name, CloneableHandler handler) {
             this.additionalHttpHandlers.put(name, handler);
+            return this;
+        }
+
+        public ServerBuilder addClientVerificationHandler(int timeoutSeconds) {
+            this.additionalTcpHandlers.put("clientVerification", new ClientVerificationHandler(encryptionEnabled, timeoutSeconds, clientHolder));
             return this;
         }
 

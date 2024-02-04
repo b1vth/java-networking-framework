@@ -14,7 +14,6 @@ public class PacketEncoder extends MessageToMessageEncoder<Packet> implements Cl
     @Override
     public void encode(ChannelHandlerContext ctx, Packet packet, List<Object> list) throws Exception {
         final ByteBuf byteBuf = ctx.alloc().buffer();
-
         final int packetID = PacketManager.getID(packet.getClass());
         byteBuf.writeInt(packetID);
 

@@ -5,7 +5,6 @@ import io.netty.channel.ChannelInboundHandlerAdapter;
 import pl.wfa.common.callback.ClientAdapter;
 import pl.wfa.common.netty.handler.CloneableHandler;
 import pl.wfa.common.packet.Packet;
-import pl.wfa.common.packet.impl.TestPacket;
 
 public class CallbackHandler extends ChannelInboundHandlerAdapter implements CloneableHandler {
 
@@ -25,6 +24,6 @@ public class CallbackHandler extends ChannelInboundHandlerAdapter implements Clo
 
     @Override
     public int getPriority() {
-        return 3;
+        return 10;
     }
 }
