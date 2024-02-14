@@ -68,7 +68,7 @@ public class Client implements IClient {
         this.additionalTcpHandlers = additionalTcpHandlers;
         this.useSharedEventLoopGroup = useSharedEventLoopGroup;
 
-        if(enableDefaultErrorHandler) {
+        if (enableDefaultErrorHandler) {
             this.additionalTcpHandlers.put("errorHandler", new DefaultErrorHandler());
         }
 
@@ -197,8 +197,10 @@ public class Client implements IClient {
 
     @Override
     public void enableEncryption(SecretKey secretKey) {
-        this.channel.pipeline().addBefore("packetDecoder", "decrypt", new DecryptionHandler(secretKey));
-        this.channel.pipeline().addBefore("packetDecoder", "encrypt", new EncryptionHandler(secretKey));
+        if (this.channel.pipeline().get("decrypt") == null)
+            this.channel.pipeline().addBefore("packetDecoder", "decrypt", new DecryptionHandler(secretKey));
+        if (this.channel.pipeline().get("encrypt") == null)
+            this.channel.pipeline().addBefore("packetDecoder", "encrypt", new EncryptionHandler(secretKey));
     }
 
     @Override

@@ -16,12 +16,9 @@ public class EncryptionRequestPacketListener {
 
     @Subscribe
     public void onEncryptionRequest(final EncryptionRequestPacket packet) {
+        if(!packet.getClientUniqueId().equals(connection.getUniqueId())) return;
         final SecretKey secretKey = CryptManager.generateAESSharedKey();
         connection.sendPacket(new EncryptionResponsePacket(secretKey, packet.getPublicKey()));
         connection.enableEncryption(secretKey);
-
-        connection.getChannel().pipeline().forEach(entry -> {
-            System.out.println(entry.getKey());
-        });
     }
 }

@@ -19,7 +19,10 @@ public class PostClientVerificationEncryptionListener {
         if (event.getConnection() == null) return;
         event.getConnection().setConnectionState(Connection.ConnectionState.PRE_ENCRYPTION);
         event.getConnection().sendPacket(new ConnectionStateChangePacket(Connection.ConnectionState.PRE_ENCRYPTION));
-        event.getConnection().sendPacket(new EncryptionRequestPacket(serverKeyPair.getPublic()));
+
+        final EncryptionRequestPacket encryptionRequestPacket = new EncryptionRequestPacket(serverKeyPair.getPublic());
+        encryptionRequestPacket.setClientUniqueId(event.getConnection().getUniqueId());
+        event.getConnection().sendPacket(encryptionRequestPacket);
         //event.connection().sendPacket();
     }
 }
