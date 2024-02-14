@@ -15,7 +15,7 @@ public class ConnectionStateChangePacketListener {
 
     @Subscribe
     public void onConnectionStateChange(final ConnectionStateChangePacket packet) {
-        LogManager.getLogger().info("Received connection state change packet {}", packet.getNewConnectionState());
+        //LogManager.getLogger().info("Received connection state change packet {}", packet.getNewConnectionState());
         final ConnectionStateChangeEvent event = new ConnectionStateChangeEvent(connection, packet.getNewConnectionState());
 
         if (EventBus.getDefault().hasSubscriberForEvent(event.getClass()))

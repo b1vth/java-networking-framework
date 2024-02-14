@@ -26,10 +26,10 @@ public abstract class Packet {
     public abstract void read(final ByteBuf byteBuf);
 
     public void preWrite(final ByteBuf byteBuf) {
-        final boolean withServerID = getClientUniqueId() != null;
-        byteBuf.writeBoolean(withServerID);
+        final boolean withClientId = getClientUniqueId() != null;
+        byteBuf.writeBoolean(withClientId);
 
-        if (withServerID) {
+        if (withClientId) {
             byteBuf.writeLong(getClientUniqueId().getMostSignificantBits());
             byteBuf.writeLong(getClientUniqueId().getLeastSignificantBits());
         }
@@ -49,8 +49,8 @@ public abstract class Packet {
         else clientUUID = null;
         final boolean isCallback = byteBuf.readBoolean();
 
-            if (withClientId) setClientUniqueId(clientUUID);
-            if (isCallback) setCallbackUniqueId(new UUID(byteBuf.readLong(), byteBuf.readLong()));
+        if (withClientId) setClientUniqueId(clientUUID);
+        if (isCallback) setCallbackUniqueId(new UUID(byteBuf.readLong(), byteBuf.readLong()));
     }
 
     public boolean isCallback() {
@@ -63,7 +63,7 @@ public abstract class Packet {
     }
 
     protected String readString(final ByteBuf byteBuf) {
-        byte[] sb = new byte[byteBuf.readShort()];
+        byte[] sb = new byte[byteBuf.readInt()];
         byteBuf.readBytes(sb);
         if (new String(sb, StandardCharsets.UTF_8).equalsIgnoreCase(" ")) return null;
         return new String(sb, StandardCharsets.UTF_8);
@@ -71,7 +71,7 @@ public abstract class Packet {
 
     protected void writeString(final ByteBuf byteBuf, String string) {
         if (string == null) string = " ";
-        byteBuf.writeShort(string.getBytes(StandardCharsets.UTF_8).length);
+        byteBuf.writeInt(string.getBytes(StandardCharsets.UTF_8).length);
         byteBuf.writeBytes(string.getBytes(StandardCharsets.UTF_8));
     }
 

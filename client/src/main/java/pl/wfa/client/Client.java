@@ -38,6 +38,8 @@ import java.util.stream.Collectors;
 
 public class Client implements IClient {
 
+    private static EventLoopGroup sharedEventLoopGroup;
+
     @Getter
     private static final String CLIENT_VERSION = getVersion();
 
@@ -45,6 +47,8 @@ public class Client implements IClient {
     private int port;
     private final UUID clientUniqueID;
     private final int workerGroupThreadCount;
+
+    private final boolean useSharedEventLoopGroup;
 
     @Getter
     private ConnectionState connectionState = ConnectionState.PRE_AUTH;
@@ -56,12 +60,13 @@ public class Client implements IClient {
     private final List<Packet> packetsToSend = new ArrayList<>();
 
     @Builder
-    public Client(String ip, int port, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, boolean enableDefaultErrorHandler) {
+    public Client(String ip, int port, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, boolean enableDefaultErrorHandler, boolean useSharedEventLoopGroup) {
         this.clientUniqueID = UUID.randomUUID();
         this.ip = ip;
         this.port = port;
         this.workerGroupThreadCount = workerGroupThreadCount;
         this.additionalTcpHandlers = additionalTcpHandlers;
+        this.useSharedEventLoopGroup = useSharedEventLoopGroup;
 
         if(enableDefaultErrorHandler) {
             this.additionalTcpHandlers.put("errorHandler", new DefaultErrorHandler());
@@ -80,7 +85,9 @@ public class Client implements IClient {
 
         ThreadFactory workerFactory = new DefaultThreadFactory("hermes-worker", false);
 
-        final EventLoopGroup workerGroup = epoolAvailable ? new EpollEventLoopGroup((workerGroupThreadCount), workerFactory) : new NioEventLoopGroup(workerGroupThreadCount, workerFactory);
+        EventLoopGroup workerGroup = sharedEventLoopGroup == null ? sharedEventLoopGroup = epoolAvailable ? new EpollEventLoopGroup((workerGroupThreadCount), workerFactory) : new NioEventLoopGroup(workerGroupThreadCount, workerFactory) : sharedEventLoopGroup;
+        if (!useSharedEventLoopGroup)
+            workerGroup = epoolAvailable ? new EpollEventLoopGroup((workerGroupThreadCount), workerFactory) : new NioEventLoopGroup(workerGroupThreadCount, workerFactory);
 
         final ChannelFuture future = new Bootstrap().channel(epoolAvailable ? EpollSocketChannel.class : NioSocketChannel.class)
                 .group(workerGroup)

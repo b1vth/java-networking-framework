@@ -141,7 +141,8 @@ public class Server implements IServer {
                         }
                     })
                     .childOption(ChannelOption.TCP_NODELAY, true)
-                    .childOption(ChannelOption.SO_KEEPALIVE, true);
+                    .childOption(ChannelOption.SO_KEEPALIVE, true)
+                    .childOption(ChannelOption.SO_REUSEADDR, true);
 
             this.future = serverBootstrap.bind(serverPreInitializeEvent.getIp(), serverPreInitializeEvent.getPort()).syncUninterruptibly();
             if (future.isSuccess()) {

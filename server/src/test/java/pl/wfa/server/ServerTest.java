@@ -9,29 +9,57 @@ import pl.wfa.common.logger.LogManager;
 import pl.wfa.common.packet.impl.ExamplePacket;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
+import pl.wfa.server.client.ClientHolder;
 
 import java.lang.management.ManagementFactory;
 import java.util.concurrent.atomic.AtomicInteger;
 
 public class ServerTest {
 
-    @Getter
-    private final Server server;
+    private static AtomicInteger RECEIVED_PACKETS = new AtomicInteger(0);
 
-    static AtomicInteger RECEIVED_PACKETS = new AtomicInteger(0);
+    private static final int PACKET_COUNT = 100000;
 
-    private final static int PACKETS_TO_RECEIVE = 100_000;
+    private static ClientHolder clientHolder;
 
-    public ServerTest() {
-        EventBus.getDefault().register(this);
+    private void registerCustomPrometheusMetrics(PrometheusMeterRegistry prometheusRegistry) {
+        final OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
+        Gauge.builder("system_total_memory", () -> osBean.getTotalPhysicalMemorySize() / (1024.0 * 1024 * 1024)).register(prometheusRegistry);
+    }
 
-        this.server = Server.builder()
+    public static void main(String[] args) {
+        EventBus.getDefault().register(new ServerTest());
+
+        final Server server = Server.builder()
                 .ip("0.0.0.0")
                 .port((short) 8889)
+                .bossGroupThreadCount(4)
+                .workerGroupThreadCount(8)
+                .addClientCreationHandler()
+                .addEventHandler(true)
+                .encryptionEnabled(true)
+                .defaultErrorHandlerEnabled(true)
+                .build();
+
+        new Thread(() -> {
+            while (true) {
+                try {
+                    Thread.sleep(1000);
+                    LogManager.getLogger().info("Connected Clients: " + server.getClientHolder().getData().size());
+                    LogManager.getLogger().info("Received Packets: " + RECEIVED_PACKETS.get());
+
+                } catch (InterruptedException e) {
+                    throw new RuntimeException(e);
+                }
+            }
+        }).start();
+
+        /*final Server server2 = Server.builder()
+                .ip("0.0.0.0")
+                .port((short) 8890)
                 .bossGroupThreadCount(1)
                 .workerGroupThreadCount(4)
                 .addClientCreationHandler()
-                .addCallbackHandler()
                 .addEventHandler(true)
                 .encryptionEnabled(false)
                 .defaultErrorHandlerEnabled(true)
@@ -41,48 +69,26 @@ public class ServerTest {
             while (true) {
                 try {
                     Thread.sleep(1000);
-                    LogManager.getLogger().info("Connected Clients: " + getServer().getClientHolder().getData().size());
+                    LogManager.getLogger().info("Connected Clients: " + server2.getClientHolder().getData().size());
                     LogManager.getLogger().info("Received Packets: " + RECEIVED_PACKETS.get());
 
                 } catch (InterruptedException e) {
                     throw new RuntimeException(e);
                 }
             }
-        }).start();
+        }).start();*/
+
+
+        server.start();
+       // server2.start();
     }
 
-    private void registerCustomPrometheusMetrics(PrometheusMeterRegistry prometheusRegistry) {
-        final OperatingSystemMXBean osBean = (OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean();
-        Gauge.builder("system_total_memory", () -> osBean.getTotalPhysicalMemorySize() / (1024.0 * 1024 * 1024)).register(prometheusRegistry);
-    }
-
-    public static void main(String[] args) {
-        final ServerTest serverTest = new ServerTest();
-        //serverTest.registerCustomPrometheusMetrics(serverTest.server.getPrometheusRegistry());
-        serverTest.server.start();
-    }
-
-    /*@Subscribe(threadMode = ThreadMode.ASYNC)
-    public void onExamplePacket(final ExamplePacket examplePacket) {
-        LogManager.getLogger().info("Received example packet with data {}", examplePacket.getData());
-    }*/
-
-    /*@Subscribe(threadMode = ThreadMode.ASYNC)
-    public void onExamplePacket(final ExamplePacket examplePacket) {
-        if(!examplePacket.isCallback()) return;
-        getServer().getClientHolder().getData(examplePacket.getClientUniqueId()).ifPresent(client -> {
-            final Packet packetToReturn = new ExamplePacket("Callback").setCallbackUniqueId(examplePacket.getCallbackUniqueId());
-            client.sendPacket(packetToReturn);
-        });
-    }
-*/
-    @Subscribe(threadMode = ThreadMode.BACKGROUND)
+    @Subscribe
     public void onTest(ExamplePacket testPacket) {
         RECEIVED_PACKETS.incrementAndGet();
-
-        if (RECEIVED_PACKETS.get() >= PACKETS_TO_RECEIVE) {
+        if (RECEIVED_PACKETS.get() >= PACKET_COUNT) {
             RECEIVED_PACKETS.set(0);
-            server.getClientHolder().getData(testPacket.getClientUniqueId()).ifPresent(client -> client.sendPacket(new ExamplePacket("")));
+            clientHolder.getData(testPacket.getClientUniqueId()).ifPresent(client -> client.sendPacket(new ExamplePacket("")));
         }
     }
 }

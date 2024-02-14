@@ -14,6 +14,8 @@ public class PacketLengthHandler extends ByteToMessageCodec<ByteBuf> implements 
     protected void encode(ChannelHandlerContext ctx, ByteBuf msg, ByteBuf out) throws Exception {
         int length = msg.readableBytes();
         out.ensureWritable(4 + length);
+
+        System.out.println(length + " " + msg.readableBytes());
         out.writeInt(length);
         out.writeBytes(msg);
     }
