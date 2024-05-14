@@ -3,12 +3,10 @@ package pl.wfa.server;
 import com.sun.management.OperatingSystemMXBean;
 import io.micrometer.core.instrument.Gauge;
 import io.micrometer.prometheus.PrometheusMeterRegistry;
-import lombok.Getter;
-import org.greenrobot.eventbus.ThreadMode;
-import pl.wfa.common.logger.LogManager;
-import pl.wfa.common.packet.impl.ExamplePacket;
 import org.greenrobot.eventbus.EventBus;
 import org.greenrobot.eventbus.Subscribe;
+import pl.wfa.common.logger.LogManager;
+import pl.wfa.common.packet.impl.ExamplePacket;
 import pl.wfa.server.client.ClientHolder;
 
 import java.lang.management.ManagementFactory;
@@ -16,9 +14,9 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 public class ServerTest {
 
-    private static AtomicInteger RECEIVED_PACKETS = new AtomicInteger(0);
+    private static final AtomicInteger RECEIVED_PACKETS = new AtomicInteger(0);
 
-    private static final int PACKET_COUNT = 100000;
+    private static final int PACKET_COUNT = 1_000_000;
 
     private static ClientHolder clientHolder;
 
@@ -40,6 +38,8 @@ public class ServerTest {
                 .encryptionEnabled(true)
                 .defaultErrorHandlerEnabled(true)
                 .build();
+
+        clientHolder = server.getClientHolder();
 
         new Thread(() -> {
             while (true) {

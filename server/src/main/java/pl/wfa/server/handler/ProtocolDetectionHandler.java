@@ -4,18 +4,11 @@ import io.netty.buffer.ByteBuf;
 import io.netty.channel.ChannelHandler;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.channel.ChannelInboundHandlerAdapter;
-import io.netty.handler.codec.http.HttpMethod;
 import lombok.RequiredArgsConstructor;
-import pl.wfa.common.logger.LogManager;
 import pl.wfa.common.netty.handler.CloneableHandler;
-import pl.wfa.common.packet.Packet;
-import pl.wfa.common.packet.PacketManager;
 import pl.wfa.server.client.ClientHolder;
-import pl.wfa.server.handler.tcp.DefaultErrorHandler;
 
-import java.nio.ByteBuffer;
 import java.nio.charset.StandardCharsets;
-import java.util.Arrays;
 import java.util.LinkedHashMap;
 
 @RequiredArgsConstructor
@@ -32,18 +25,15 @@ public class ProtocolDetectionHandler extends ChannelInboundHandlerAdapter imple
             if (isHttpTraffic(buffer)) {
                 if (httpHandlers != null)
                     synchronized (httpHandlers) {
-                        httpHandlers.forEach((handlerName, handler) -> {
-                            ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
-                        });
-                }
+                        httpHandlers.forEach((handlerName, handler) ->
+                                ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler))
+                        );
+                    }
             } else {
                 synchronized (tcpHandlers) {
-                    tcpHandlers.forEach((handlerName, handler) -> {
-                        ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler));
-                    });
-                    if(this.defaultErrorHandlerEnabled) {
-
-                    }
+                    tcpHandlers.forEach((handlerName, handler) ->
+                            ctx.pipeline().addLast(handlerName, (handler instanceof CloneableHandler ? ((CloneableHandler) handler).copy() : handler))
+                    );
                 }
             }
             ctx.pipeline().remove(this);
