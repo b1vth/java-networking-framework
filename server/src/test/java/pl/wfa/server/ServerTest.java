@@ -35,7 +35,7 @@ public class ServerTest {
                 .workerGroupThreadCount(8)
                 .addClientCreationHandler()
                 .addEventHandler(true)
-                .encryptionEnabled(true)
+                .encryptionEnabled(false)
                 .defaultErrorHandlerEnabled(true)
                 .build();
 
