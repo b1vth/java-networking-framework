@@ -1,7 +1,6 @@
 package pl.wfa.common.netty.handler.encoder;
 
 import io.netty.buffer.ByteBuf;
-import io.netty.buffer.EmptyByteBuf;
 import io.netty.channel.ChannelHandlerContext;
 import io.netty.handler.codec.ByteToMessageCodec;
 import pl.wfa.common.netty.handler.CloneableHandler;
@@ -20,7 +19,7 @@ public class PacketLengthHandler extends ByteToMessageCodec<ByteBuf> implements 
 
     @Override
     protected void decode(ChannelHandlerContext ctx, ByteBuf in, List<Object> out) throws Exception {
-        if (in instanceof EmptyByteBuf || in.readableBytes() < 4) {
+        if (in.readableBytes() < 4) {
             return;
         }
         in.markReaderIndex();

@@ -5,7 +5,6 @@ import lombok.AllArgsConstructor;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import pl.wfa.common.exception.PacketNotFullyReadException;
 
 import java.nio.charset.StandardCharsets;
 import java.util.UUID;
@@ -63,16 +62,21 @@ public abstract class Packet {
     }
 
     protected String readString(final ByteBuf byteBuf) {
-        byte[] sb = new byte[byteBuf.readInt()];
-        byteBuf.readBytes(sb);
-        if (new String(sb, StandardCharsets.UTF_8).equalsIgnoreCase(" ")) return null;
-        return new String(sb, StandardCharsets.UTF_8);
+        if (!byteBuf.readBoolean()) return null;
+        int length = byteBuf.readInt();
+        String s = byteBuf.toString(byteBuf.readerIndex(), length, StandardCharsets.UTF_8);
+        byteBuf.readerIndex(byteBuf.readerIndex() + length);
+
+        return s;
     }
 
     protected void writeString(final ByteBuf byteBuf, String string) {
-        if (string == null) string = " ";
-        byteBuf.writeInt(string.getBytes(StandardCharsets.UTF_8).length);
-        byteBuf.writeBytes(string.getBytes(StandardCharsets.UTF_8));
+        byteBuf.writeBoolean((string != null));
+        if (string != null) {
+            byte[] bytes = string.getBytes(StandardCharsets.UTF_8);
+            byteBuf.writeInt(bytes.length);
+            byteBuf.writeBytes(bytes);
+        }
     }
 
     protected UUID readUUID(final ByteBuf byteBuf) {

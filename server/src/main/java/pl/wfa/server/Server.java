@@ -18,6 +18,7 @@ import io.netty.channel.nio.NioEventLoopGroup;
 import io.netty.channel.socket.nio.NioServerSocketChannel;
 import io.netty.handler.codec.http.HttpObjectAggregator;
 import io.netty.handler.codec.http.HttpServerCodec;
+import io.netty.util.ResourceLeakDetector;
 import io.prometheus.client.CollectorRegistry;
 import io.prometheus.client.hotspot.DefaultExports;
 import lombok.Builder;
@@ -55,6 +56,7 @@ public class Server implements IServer {
     private final short port;
     private final int bossGroupThreadCount;
     private final int workerGroupThreadCount;
+    private final boolean useLeakDetector;
     private ChannelFuture future;
     private EventLoopGroup bossGroup;
     private EventLoopGroup workerGroup;
@@ -74,15 +76,21 @@ public class Server implements IServer {
     private final boolean defaultErrorHandlerEnabled;
 
     @Builder
-    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled, boolean prometheusEnabled, boolean defaultErrorHandlerEnabled) {
+    public Server(String ip, short port, int bossGroupThreadCount, int workerGroupThreadCount, boolean useLeakDetector, LinkedHashMap<String, CloneableHandler> additionalTcpHandlers, LinkedHashMap<String, CloneableHandler> additionalHttpHandlers, ClientHolder clientHolder, boolean encryptionEnabled, boolean prometheusEnabled, boolean defaultErrorHandlerEnabled) {
         this.ip = ip;
         this.port = port;
         this.bossGroupThreadCount = bossGroupThreadCount;
         this.workerGroupThreadCount = workerGroupThreadCount;
+        this.useLeakDetector = useLeakDetector;
         this.additionalTcpHandlers = additionalTcpHandlers;
         this.additionalHttpHandlers = additionalHttpHandlers;
         this.clientHolder = clientHolder;
         this.defaultErrorHandlerEnabled = defaultErrorHandlerEnabled;
+
+
+        if(!useLeakDetector) {
+            ResourceLeakDetector.setLevel(ResourceLeakDetector.Level.DISABLED);
+        }
 
         if (prometheusEnabled) {
             prometheusRegistry = new PrometheusMeterRegistry(PrometheusConfig.DEFAULT, CollectorRegistry.defaultRegistry, Clock.SYSTEM);
@@ -141,7 +149,8 @@ public class Server implements IServer {
                         }
                     })
                     .childOption(ChannelOption.TCP_NODELAY, true)
-                    .childOption(ChannelOption.SO_KEEPALIVE, true);
+                    .childOption(ChannelOption.SO_KEEPALIVE, true)
+                    .childOption(ChannelOption.ALLOCATOR, PooledByteBufAllocator.DEFAULT);
 
             this.future = serverBootstrap.bind(serverPreInitializeEvent.getIp(), serverPreInitializeEvent.getPort()).syncUninterruptibly();
             if (future.isSuccess()) {

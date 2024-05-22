@@ -17,7 +17,7 @@ public class ClientPerformanceTest {
 
     private static final long REPEATS = 5;
     private static final long PACKET_COUNT = 1_000_000;
-    private static final int BYTES = 1000;
+    private static final int BYTES = 500;
     private static final String payload = "0".repeat(BYTES);
     private final AtomicBoolean waitForResponse = new AtomicBoolean(false);
     private static final Packet packetToSend = new ExamplePacket(payload);
